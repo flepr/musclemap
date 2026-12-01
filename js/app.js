@@ -10,7 +10,7 @@ import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '2.18.1';
+const VERSION = '2.18.2';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '2.16';
@@ -1117,7 +1117,11 @@ document.addEventListener('click', e => {
   if (!el) return;
   const a = el.dataset.act, d = el.dataset;
   switch (a) {
-    case 'tab': ui.tab = d.tab; window.scrollTo(0, 0); render(); break;
+    case 'tab':
+      // Toucher l'onglet où l'on est déjà ramène à son écran de départ (comme sur iOS) : on vide la recherche, sans clavier
+      if (ui.tab === d.tab) { if (d.tab === 'map') ui.qMap = ''; else if (d.tab === 'muscles') ui.search = ''; }
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      ui.tab = d.tab; window.scrollTo(0, 0); render(); break;
     case 'workout': openWorkout(openSession()); break;
     case 'pick': pickMuscles(d.ms.split(',')); break;
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
