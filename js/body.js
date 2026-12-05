@@ -92,26 +92,72 @@ const BACK = [
 ];
 const BACK_DETAILS = [[[99,60],[99,250]], [[70,262],[80,280]], [[82,300],[86,330]]];
 
-/* Pré-calcul des tracés (une fois) */
+/* ---------- corps féminin (v3.0) : même dessin, mêmes muscles, silhouette transformée ----------
+   Torse : largeur multipliée selon la hauteur (épaules et taille plus étroites, hanches plus larges).
+   Bras : un peu plus fins et légèrement écartés vers le bas (les mains passent à côté des hanches).
+   Poitrine : les 3 faisceaux du grand pectoral suivent la forme de la poitrine (le muscle est dessous).
+   Cheveux : chignon, posé sur la tête (pas un muscle). */
+const F_WIDTH = [[0, .94], [66, .94], [78, .9], [90, .86], [125, .86], [160, .83], [196, .79], [214, .84], [236, 1.02], [256, 1.11], [300, 1.07], [345, .98], [400, .95], [460, .95]];
+const F_ARM_IDS = new Set(['bic_long', 'bic_court', 'brachial', 'brachiorad', 'flech', 'ext', 'tri_lat', 'tri_long', 'tri_med']);
+function table(t, y) {
+  for (let i = 1; i < t.length; i++) if (y <= t[i][0]) { const [y0, a] = t[i - 1], [y1, b] = t[i]; return a + (b - a) * (y - y0) / (y1 - y0); }
+  return t[t.length - 1][1];
+}
+const fTorso = p => p.map(([x, y]) => [100 - (100 - x) * table(F_WIDTH, y), y]);
+const fArm = p => p.map(([x, y]) => [100 - ((100 - x) * .86 + Math.max(0, y - 150) * .07), y]);
+const F_PECS = {
+  pec_haut: [[[99,89],[88,87],[78,88],[68,94],[61,104],[58,113],[60.2,123.5],[63.7,117.7],[69,113.3],[75.5,111],[82.5,111],[89,113.3],[94.3,117.7],[97.5,123.5],[97.5,131.7],[99,132]]],
+  pec_mil:  [[[60.2,126.3],[63.7,120.5],[69,116.1],[75.5,113.8],[82.5,113.8],[89,116.1],[94.3,120.5],[97.5,126.3],[97.5,134.5]]],
+  pec_bas:  [[[97.5,137.5],[97.5,139.7],[93.1,146.8],[85.8,151.3],[79,152.5],[72.2,151.3],[64.9,146.8],[60.2,139.7],[59.8,130.1]]],
+};
+const F_HAIR_FRONT = [[100,7],[110,9],[117,15],[120,24],[120,34],[118,43],[116,35],[112,28],[106,24],[100,23],[94,24],[88,28],[84,35],[82,43],[80,34],[80,24],[83,15],[90,9]];
+const F_HAIR_BACK = [[100,7],[110,9],[118,16],[121,28],[121,40],[118,50],[112,57],[100,60],[88,57],[82,50],[79,40],[79,28],[82,16],[90,9]];
+const F_BUN = [[100,1],[106,3],[109,8],[106,13],[100,15],[94,13],[91,8],[94,3]];
+function femaleBase() {
+  return BASE.map(([p, full], i) => [i >= 3 && i <= 5 ? fArm(p) : fTorso(p), full]);
+}
+function femaleList(list, pecs) {
+  return list.map(([id, polys]) => [id, (pecs && F_PECS[id] ? F_PECS[id] : polys).map(p => F_ARM_IDS.has(id) ? fArm(p) : fTorso(p))]);
+}
+
+/* Pré-calcul des tracés (une fois par silhouette) : m = masculin (par défaut), f = féminin */
 const both = p => [smooth(p, true), smooth(mirror(p), true)];
-const BASE_D = BASE.flatMap(([p, full]) => full ? [smooth(p, true)] : both(p));
-function prep(muscles, deco, details) {
+function prep(muscles, deco, details, hair) {
   return {
-    deco: deco.flatMap(both),
+    deco: deco.flatMap(both).concat((hair || []).map(h => smooth(h, true))),
     muscles: muscles.map(([id, polys]) => [id, polys.flatMap(both)]),
     details: details.flatMap(p => [smooth(p, false), smooth(mirror(p), false)]),
   };
 }
-const VIEWS = { front: prep(FRONT, FRONT_DECO, FRONT_DETAILS), back: prep(BACK, [], BACK_DETAILS) };
+const F_FRONT = femaleList(FRONT, true), F_BACK = femaleList(BACK, false);
+const KINDS = {
+  m: {
+    base: BASE.flatMap(([p, full]) => full ? [smooth(p, true)] : both(p)),
+    views: { front: prep(FRONT, FRONT_DECO, FRONT_DETAILS), back: prep(BACK, [], BACK_DETAILS) },
+    lists: { front: FRONT, back: BACK },
+  },
+  f: {
+    base: femaleBase().flatMap(([p, full]) => full ? [smooth(p, true)] : both(p)),
+    // pas de trait sur les pectoraux ni d'ombre de dentelé (sous la poitrine) ; traits des épaules et des obliques gardés
+    views: { front: prep(F_FRONT, [FRONT_DECO[0], FRONT_DECO[2]].map(fTorso), [0, 1].map(i => fTorso(FRONT_DETAILS[i])).concat([5, 6].map(i => fTorso(FRONT_DETAILS[i]))), [F_HAIR_FRONT, F_BUN]),
+             back: prep(F_BACK, [], BACK_DETAILS.map(fTorso), [F_HAIR_BACK, F_BUN]) },
+    lists: { front: F_FRONT, back: F_BACK },
+  },
+};
+let kind = 'm';
+/* 'm' (par défaut) ou 'f' : réglage « Silhouette » (settings.body) */
+export function setBodyKind(k) { kind = k === 'f' ? 'f' : 'm'; }
+export const bodyKind = () => kind;
 
 /* Groupes visibles sur chaque vue, et zone verticale qu'ils occupent (pour les vignettes) */
-const YS = {};
-for (const [view, list] of [['front', FRONT], ['back', BACK]])
-  for (const [id, polys] of list)
-    for (const p of polys) for (const [, y] of p) {
-      const k = view + ':' + id;
-      YS[k] = YS[k] ? [Math.min(YS[k][0], y), Math.max(YS[k][1], y)] : [y, y];
-    }
+const YS = { m: {}, f: {} };
+for (const k of ['m', 'f'])
+  for (const view of ['front', 'back'])
+    for (const [id, polys] of KINDS[k].lists[view])
+      for (const p of polys) for (const [, y] of p) {
+        const key = view + ':' + id, o = YS[k];
+        o[key] = o[key] ? [Math.min(o[key][0], y), Math.max(o[key][1], y)] : [y, y];
+      }
 
 export const PALETTES = {
   dark: {
@@ -138,9 +184,9 @@ function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 let uid = 0;
 function viewMarkup(view, fill, pal, gid, dx = 0, y0 = 0, interactive = false) {
-  const V = VIEWS[view];
+  const V = KINDS[kind].views[view];
   let s = `<g transform="translate(${dx} ${-y0})">`;
-  for (const d of BASE_D) s += `<path d="${d}" fill="${pal.base}"/>`;
+  for (const d of KINDS[kind].base) s += `<path d="${d}" fill="${pal.base}"/>`;
   for (const d of V.deco) s += `<path d="${d}" fill="${pal.deco}" stroke="${pal.gap}" stroke-width="1.1"/>`;
   for (const [id, ds] of V.muscles) {
     const c = fill(id);
@@ -165,9 +211,9 @@ export function bodyPair(fill, pal, { interactive = false, label = '' } = {}) {
 
 /* Vignette d'un groupe : seulement les vues où il apparaît, recadrée sur sa zone */
 export function groupFigure(groupMuscles, fill, pal, label = '') {
-  const views = ['front', 'back'].filter(v => groupMuscles.some(m => YS[v + ':' + m]));
+  const views = ['front', 'back'].filter(v => groupMuscles.some(m => YS[kind][v + ':' + m]));
   let lo = 1e9, hi = -1e9;
-  for (const v of views) for (const m of groupMuscles) { const r = YS[v + ':' + m]; if (r) { lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]); } }
+  for (const v of views) for (const m of groupMuscles) { const r = YS[kind][v + ':' + m]; if (r) { lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]); } }
   let y0 = Math.max(0, lo - 26), y1 = Math.min(H, hi + 26);
   if (y1 - y0 < 150) { const c = (y0 + y1) / 2; y0 = Math.max(0, c - 75); y1 = Math.min(H, c + 75); }
   const x0 = 14, cw = 172, gap = 10, tw = views.length * cw + (views.length - 1) * gap;
