@@ -30,7 +30,7 @@
 <main>
   <a class="back" href="./">← MuscleMap</a>
   <div class="brand">MUSCLE<span>MAP</span></div>
-  <p class="muted">Dernière mise à jour : 18 novembre 2026 · Last updated: 18 November 2026</p>
+  <p class="muted">Dernière mise à jour : 5 décembre 2026 · Last updated: 5 December 2026</p>
   <p class="muted"><a href="#en">English version below</a></p>
 
   <section lang="fr">
@@ -44,7 +44,8 @@
     <ul>
       <li><b>Ton compte</b> : l'adresse e-mail, le nom, la photo de profil et l'identifiant transmis par Google ou Microsoft quand tu te connectes, ainsi que les dates de création du compte et de dernière connexion.</li>
       <li><b>Tes séances</b> : date, heure et muscles travaillés.</li>
-      <li><b>Tes réglages</b> : langue, thème, durées de récupération, muscles suivis, et quelques repères d'affichage (accueil vu, dernière carte « Nouveautés » fermée).</li>
+      <li><b>Tes réglages</b> : langue, thème, durées de récupération, muscles suivis, rappels (activés ou non, heure, fuseau horaire), et quelques repères d'affichage (accueil vu, dernière carte « Nouveautés » fermée).</li>
+      <li><b>Si tu actives les rappels</b> : pour chaque appareil qui les reçoit, l'adresse d'envoi fournie par son navigateur et ses clés de chiffrement, ainsi qu'un journal des rappels envoyés (date, type, phrase choisie).</li>
       <li><b>Des données techniques</b> : comme pour tout site web, les serveurs qui hébergent l'app et ton compte enregistrent brièvement des journaux de connexion (adresse IP, date, navigateur), pour la sécurité et le bon fonctionnement du service.</li>
     </ul>
     <p>Sans compte (« Utiliser sans compte »), tes séances et tes réglages restent uniquement sur ton appareil et ne sont envoyés nulle part.</p>
@@ -64,6 +65,7 @@
       <li><b>Google ou Microsoft</b>, si tu te connectes avec eux : ils vérifient ton identité et nous transmettent les informations de ton compte citées plus haut. Ils agissent selon leurs propres règles de confidentialité.</li>
       <li><b><a href="https://www.cloudflare.com">Cloudflare</a></b>, qui héberge le site de l'app (musclem.app) et gère son nom de domaine. GitHub Pages héberge encore l'ancienne adresse (flepr.github.io/musclemap) pendant la transition.</li>
       <li><b><a href="https://umami.is">Umami</a></b>, pour les statistiques anonymes.</li>
+      <li><b>Le service de notifications de ton appareil</b> (Apple, Google ou Mozilla selon ton téléphone et ton navigateur), si tu actives les rappels : il achemine chaque rappel jusqu'à ton appareil. Le contenu du rappel est chiffré de bout en bout : ce service ne peut pas le lire.</li>
     </ul>
     <p>Certains de ces prestataires sont des entreprises américaines, ou ont des équipes hors de l'Union européenne qui peuvent intervenir ponctuellement (assistance, sécurité). Ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne ou par le cadre de protection des données UE–États-Unis.</p>
 
@@ -77,10 +79,13 @@
     </ul>
     <p>Jamais ton adresse e-mail, tes séances ou quoi que ce soit qui permette de t'identifier. Tu peux couper ces statistiques dans Réglages › À propos › Statistiques anonymes : si tu es connecté, ce choix s'applique à tous tes appareils.</p>
 
+    <h3>Rappels</h3>
+    <p>Les rappels sont facultatifs et réservés aux comptes. Si tu les actives, le serveur de MuscleMap calcule chaque jour, à partir de tes séances et de tes réglages, s'il est temps de t'envoyer une notification (une par jour au plus), et laquelle. Tu peux les couper à tout moment dans Réglages › Rappels, ou bloquer les notifications de MuscleMap dans les réglages de ton téléphone. Quand tu te déconnectes, l'appareil cesse de les recevoir ; quand tu supprimes ton compte, tout est effacé.</p>
+
     <h3>Combien de temps ?</h3>
     <ul>
       <li>Ton compte, tes séances et tes réglages : tant que ton compte existe. Quand tu le supprimes, ils sont effacés immédiatement ; d'éventuelles copies de sauvegarde techniques disparaissent au plus tard dans les 30 jours.</li>
-      <li>Les journaux techniques : quelques jours au plus.</li>
+      <li>Les journaux techniques : quelques jours au plus. Le journal des rappels : 90 jours.</li>
       <li>Sur ton appareil : jusqu'à ce que tu effaces les données du site ou que tu supprimes l'app.</li>
     </ul>
 
@@ -123,7 +128,8 @@
     <ul>
       <li><b>Your account</b>: the email address, name, profile picture and identifier sent by Google or Microsoft when you sign in, plus the dates the account was created and last used.</li>
       <li><b>Your workouts</b>: date, time and muscles trained.</li>
-      <li><b>Your settings</b>: language, theme, recovery times, tracked muscles, and a few display markers (welcome seen, last “What’s new” card closed).</li>
+      <li><b>Your settings</b>: language, theme, recovery times, tracked muscles, reminders (on or off, time, time zone), and a few display markers (welcome seen, last “What’s new” card closed).</li>
+      <li><b>If you turn on reminders</b>: for each device that gets them, the delivery address provided by its browser and its encryption keys, plus a log of the reminders sent (date, type, phrase chosen).</li>
       <li><b>Technical data</b>: like any website, the servers hosting the app and your account briefly keep connection logs (IP address, date, browser), for security and to keep the service running.</li>
     </ul>
     <p>Without an account (“Use without an account”), your workouts and settings stay on your device only and are not sent anywhere.</p>
@@ -143,6 +149,7 @@
       <li><b>Google or Microsoft</b>, if you sign in with them: they verify your identity and send us the account details listed above. They act under their own privacy policies.</li>
       <li><b><a href="https://www.cloudflare.com">Cloudflare</a></b>, which hosts the app’s website (musclem.app) and manages its domain name. GitHub Pages still hosts the old address (flepr.github.io/musclemap) during the transition.</li>
       <li><b><a href="https://umami.is">Umami</a></b>, for anonymous statistics.</li>
+      <li><b>Your device’s notification service</b> (Apple, Google or Mozilla depending on your phone and browser), if you turn on reminders: it delivers each reminder to your device. The reminder’s content is end-to-end encrypted: this service cannot read it.</li>
     </ul>
     <p>Some of these providers are US companies, or have teams outside the European Union who may occasionally step in (support, security). These transfers are covered by the European Commission’s Standard Contractual Clauses or by the EU–US Data Privacy Framework.</p>
 
@@ -156,10 +163,13 @@
     </ul>
     <p>Never your email address, your workouts or anything that identifies you. You can turn these statistics off in Settings › About › Anonymous statistics: when signed in, this choice applies to all your devices.</p>
 
+    <h3>Reminders</h3>
+    <p>Reminders are optional and for accounts only. If you turn them on, MuscleMap’s server works out each day, from your workouts and settings, whether it is time to send you a notification (at most one a day), and which one. You can turn them off at any time in Settings › Reminders, or block MuscleMap’s notifications in your phone settings. When you sign out, the device stops getting them; when you delete your account, everything is erased.</p>
+
     <h3>How long?</h3>
     <ul>
       <li>Your account, workouts and settings: as long as your account exists. When you delete it, they are erased immediately; any technical backup copies are gone within 30 days at most.</li>
-      <li>Technical logs: a few days at most.</li>
+      <li>Technical logs: a few days at most. Reminders log: 90 days.</li>
       <li>On your device: until you clear the site data or remove the app.</li>
     </ul>
 

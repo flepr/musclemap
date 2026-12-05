@@ -8,9 +8,10 @@ import { bodyPair, groupFigure, PALETTES, heatColor } from './body.js';
 import { initSync, syncNow, login, logout, reconnect, connected, available, lastStatus, provider, loginOptions, lastProvider, isLocal, useLocal, migrating, accountsEnabled, deleteAccount, isBeta, setBeta, previousAccount, loginPending, setLastProvider, legacyAsk, legacyHop, legacySkip, legacyResult } from './sync.js';
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
+import * as NF from './notify.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '2.18.2';
+const VERSION = '2.19';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '2.16';
@@ -47,6 +48,7 @@ const I = {
   moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   dl: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
   ul: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  bell: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   out: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>',
   flask: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></svg>',
   google: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>',
@@ -273,6 +275,51 @@ function newsCard() {
   </section>`;
 }
 
+/* ---------- rappels (v2.19, js/notify.js) : carte d'activation sur l'onglet Carte, une seule fois,
+   dès qu'il y a une séance (compte connecté, appareil compatible) ; rubrique Réglages › Rappels ---------- */
+function notifCard() {
+  if (!NF.shouldOffer()) return '';
+  NF.warmUp();
+  return `<section class="card newscard" aria-labelledby="nf-h">
+    <div class="nhead"><div class="tmain"><small>${esc(t('nfCardEyebrow'))}</small><b id="nf-h">${esc(t('nfCardTitle'))}</b></div>
+      <button class="iconbtn" data-act="nflater" aria-label="${esc(t('close'))}">${I.x.replace('width="22" height="22"', 'width="20" height="20"')}</button></div>
+    <p class="note" style="padding:0">${esc(t('nfCardText'))}</p>
+    <div class="ibtns"><button class="btn small acc" data-act="nfon">${esc(t('nfCardGo'))}</button><button class="btn small" data-act="nflater">${esc(t('nfCardLater'))}</button></div>
+  </section>`;
+}
+const hhmm = min => fmtTime(new Date(2000, 0, 1, Math.floor(min / 60), min % 60));
+function notifSection() {
+  const sup = NF.support(), p = NF.prefs();
+  const row = (sub, btn) => `<div class="srow" style="min-height:64px"><span style="color:var(--ink-2)">${I.bell}</span><span class="tmain"><b>${esc(t('nfRow'))}</b><span>${esc(sub)}</span></span>${btn || ''}</div>`;
+  let body;
+  if (sup === 'account') body = row(t('nfAccount'), available() ? `<button class="btn small" data-act="login">${esc(t('connect'))}</button>` : '');
+  else if (sup === 'ios-install') body = row(t('nfIos'), `<button class="btn small" data-act="instopen">${esc(t('nfHow'))}</button>`);
+  else if (sup === 'unsupported') body = row(t('nfUnsupported'));
+  else if (sup === 'denied' && !p.on) body = row(t('nfDenied'));
+  else {
+    const on = !!p.on, dev = NF.thisDevice();
+    body = `<div class="srow" style="min-height:64px"><span style="color:var(--ink-2)">${I.bell}</span><span class="tmain"><b>${esc(t('nfRow'))}</b><span>${esc(t('nfRowSub'))}</span></span><button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(t('nfRow'))}" data-act="${on ? 'nfoff' : 'nfon'}"><i></i></button></div>`;
+    if (on) {
+      const cur = /^\d{2}:\d{2}$/.test(p.time) ? p.time : 'auto';
+      const opts = [`<option value="auto"${cur === 'auto' ? ' selected' : ''}>${esc(t('nfAuto', { t: hhmm(NF.autoMinute()) }))}</option>`];
+      for (let h = 8; h <= 21; h++) { const v = String(h).padStart(2, '0') + ':00'; opts.push(`<option value="${v}"${cur === v ? ' selected' : ''}>${esc(hhmm(h * 60))}</option>`); }
+      body += `<div class="srow" style="min-height:64px"><span class="tmain"><b>${esc(t('nfTime'))}</b><span>${esc(t('nfTimeSub'))}</span></span><select class="nfsel" id="nftime" aria-label="${esc(t('nfTime'))}">${opts.join('')}</select></div>`;
+      if (sup === 'denied') body += row(t('nfDenied'));
+      else if (dev === true) body += `<button class="srow" data-act="nftest" style="min-height:54px"><span class="tmain"><b style="font-weight:500">${esc(t('nfTest'))}</b></span></button>`;
+      else if (dev === false) body += `<div class="srow" style="min-height:64px"><span class="tmain"><span>${esc(t('nfOtherDevice'))}</span></span><button class="btn small" data-act="nfon">${esc(t('nfThisDevice'))}</button></div>`;
+    }
+  }
+  return `<section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('nfSec'))}</h2>
+      <div class="group">${body}</div>${sup === 'ok' || p.on ? `<p class="note">${esc(t('nfNote'))}</p>` : ''}</section>`;
+}
+async function notifOn(btn) {
+  if (btn) btn.disabled = true;
+  const err = await NF.enable();
+  if (btn) btn.disabled = false;
+  if (err) { toast(t(err === 'denied' ? 'nfDenied' : 'nfError')); render(); return; }
+  toast(t('nfOnOk')); render();
+}
+
 /* ---------- carte « Séance en cours » (onglet Carte) ---------- */
 function groupTags(muscles) {
   return sessionGroups(knownMuscles(muscles)).map(x => x.whole ? `<span class="stag">${esc(gName(x.group))}</span>` : `<span class="stag part">${esc(gName(x.group))}<i> · ${esc(x.muscles.map(mShort).join(', '))}</i></span>`).join('');
@@ -348,7 +395,7 @@ function viewMap() {
       <h1 class="h1" style="margin-top:4px">${esc(title)}</h1>
       ${sub ? `<p class="note" style="padding:6px 0 0">${esc(sub)}</p>` : ''}
     </div>
-    ${openSession() ? liveCard() : legacyCard() || oldLocalCard() || newsCard() || reminderCard()}
+    ${openSession() ? liveCard() : legacyCard() || oldLocalCard() || newsCard() || notifCard() || reminderCard()}
     <section class="card mapcard" aria-label="${esc(t('mapLabel'))}">
       <div data-bodyact="sheet">${bodyPair(mapFill(states, pal()), pal(), { interactive: true, label: t('mapLabel') })}</div>
       <div class="views"><span>${esc(t('viewFront'))}</span><span>${esc(t('viewBack'))}</span></div>
@@ -738,6 +785,8 @@ function viewSettings() {
         <button class="srow" data-act="tracked"><span class="tmain"><b>${esc(t('tracked'))}</b><span>${esc(t('trackedSub'))}</span></span><span class="note" style="padding:0">${nTracked} / ${ALL_MUSCLES.length}</span>${I.chev}</button>
       </div></section>
 
+    ${notifSection()}
+
     <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('syncSec'))}</h2>
       <div class="group">
         ${cloud}
@@ -1121,7 +1170,9 @@ document.addEventListener('click', e => {
       // Toucher l'onglet où l'on est déjà ramène à son écran de départ (comme sur iOS) : on vide la recherche, sans clavier
       if (ui.tab === d.tab) { if (d.tab === 'map') ui.qMap = ''; else if (d.tab === 'muscles') ui.search = ''; }
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      ui.tab = d.tab; window.scrollTo(0, 0); render(); break;
+      ui.tab = d.tab; window.scrollTo(0, 0); render();
+      if (d.tab === 'settings') NF.refreshDevice().then(ch => { if (ch && ui.tab === 'settings' && !ui.overlay) render(); });
+      break;
     case 'workout': openWorkout(openSession()); break;
     case 'pick': pickMuscles(d.ms.split(',')); break;
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
@@ -1172,7 +1223,11 @@ document.addEventListener('click', e => {
     case 'movedcopy': (navigator.clipboard ? navigator.clipboard.writeText(NEW_HOME) : Promise.reject()).then(() => toast(t('instCopied')), () => toast(NEW_HOME)); break;
     case 'legget': legacyHop(false); break;
     case 'legno': legacySkip(); render(); break;
-    case 'logout': logout(); break;
+    case 'logout': NF.forgetDevice().finally(() => logout()); break;
+    case 'nfon': notifOn(el); break;
+    case 'nfoff': NF.disable(); toast(t('nfOff')); render(); break;
+    case 'nflater': NF.dismissOffer(); toast(t('nfLaterToast')); render(); break;
+    case 'nftest': el.disabled = true; NF.sendTest().then(ok => toast(t(ok ? 'nfTestSent' : 'nfError')), () => toast(t('nfError'))).finally(() => { el.disabled = false; }); break;
     case 'ver': {
       // 5 touches rapides sur le numéro de version : active / retire le test des comptes MuscleMap sur cet appareil
       const now = Date.now();
@@ -1260,6 +1315,9 @@ document.addEventListener('keydown', e => {
   if (qs && getQ(qs)) { setQ(qs, ''); rerenderQ(qs); focusQ(qs); return; }
   if (ui.sheet) closeSheet(); else if (ui.overlay && ui.overlay !== 'onb') closeOverlay();
 });
+document.addEventListener('change', e => {
+  if (e.target.id === 'nftime') { NF.setTime(e.target.value); toast(t('nfSaved')); }
+});
 $('#importInput').addEventListener('change', e => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; });
 if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (state.settings.theme === 'auto') { applyTheme(); render(); if (ui.overlay) renderOverlay(); } });
 
@@ -1303,7 +1361,11 @@ else initSync({
 }).then(ok => {
   if (ok) { if (!ui.unlocked) unlock(); if (isLocal()) startBackupReminders(); maybeOnboard(); }
   if (ok && legacyResult.n) toast(legacyResult.n === 1 ? t('legDone1') : t('legDone', { n: legacyResult.n }));
-}).finally(() => { started = true; countOpen(); if (ui.unlocked && !ui.overlay) render(); });
+}).finally(() => {
+  started = true; countOpen(); if (ui.unlocked && !ui.overlay) render();
+  // rappels : abonnement et fuseau horaire tenus à jour ; état de cet appareil pour Réglages › Rappels
+  NF.syncOnStart().finally(() => NF.refreshDevice().then(ch => { if (ch && ui.unlocked && !ui.overlay && ui.tab === 'settings') render(); }));
+});
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

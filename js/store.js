@@ -10,12 +10,12 @@ const TOMB_TTL = 90 * 24 * 3.6e6;          // traces de suppression oubliées ap
 export const DEFAULT_SETTINGS = {
   lang: 'auto', theme: 'auto',
   recSmall: DEFAULTS.recSmall, recBig: DEFAULTS.recBig, targetDays: DEFAULTS.targetDays,
-  entry: 'groups', excluded: [], onboarded: false, stats: true, news: '', legacy: '', updatedAt: 0, t: {},
+  entry: 'groups', excluded: [], onboarded: false, stats: true, news: '', legacy: '', notif: null, updatedAt: 0, t: {},
 };
 /* Réglages synchronisés un par un : t[clé] = date de la dernière modification de ce réglage.
    À la fusion, chaque réglage garde la valeur modifiée le plus récemment ; un réglage jamais touché
    (t = 0, valeur par défaut d'un appareil neuf) ne remplace jamais un réglage choisi ailleurs. */
-const SETTING_KEYS = ['lang', 'theme', 'recSmall', 'recBig', 'targetDays', 'entry', 'excluded', 'onboarded', 'stats', 'news', 'legacy'];
+const SETTING_KEYS = ['lang', 'theme', 'recSmall', 'recBig', 'targetDays', 'entry', 'excluded', 'onboarded', 'stats', 'news', 'legacy', 'notif'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const state = {
@@ -57,6 +57,7 @@ function cleanSettings(x) {
   s.stats = x.stats !== false;
   if (typeof x.news === 'string') s.news = x.news;   // dernière carte « Nouveautés » fermée
   if (typeof x.legacy === 'string') s.legacy = x.legacy;   // récupération des séances de l'ancien Google Drive / OneDrive : done | skipped
+  s.notif = cleanNotif(x.notif);                             // rappels (v2.19) : lus aussi par le serveur (fonction « notify »)
   s.updatedAt = +x.updatedAt || 0;
   s.t = {};
   if (x.t && typeof x.t === 'object') {
@@ -67,6 +68,16 @@ function cleanSettings(x) {
     for (const k of SETTING_KEYS) if (k in x) s.t[k] = s.updatedAt;
   }
   return s;
+}
+/* Rappels : { on, time 'auto' | 'HH:MM', tz, lang 'fr' | 'en', since (ISO), asked (AAAA-MM-JJ) } */
+function cleanNotif(n) {
+  if (!n || typeof n !== 'object') return null;
+  const o = { on: !!n.on, time: /^\d{2}:\d{2}$/.test(n.time) ? n.time : 'auto' };
+  if (typeof n.tz === 'string' && n.tz.length < 64) o.tz = n.tz;
+  if (n.lang === 'fr' || n.lang === 'en') o.lang = n.lang;
+  if (typeof n.since === 'string') o.since = n.since;
+  if (typeof n.asked === 'string') o.asked = n.asked;
+  return o;
 }
 export function parseData(txt) {
   if (!txt || !txt.trim()) return { sessions: [], tombstones: [], settings: null };

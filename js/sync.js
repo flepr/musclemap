@@ -405,6 +405,25 @@ const mm = {
   },
 };
 
+/* Rappels (v2.19, js/notify.js) : appels au compte MuscleMap avec la session en cours.
+   rpc : fonction de la base ; fn : fonction Supabase (« notify ») ; rest : table (DELETE d'un abonnement). */
+export const accountReady = () => mm.enabled() && current() === mm && mm.connected();
+export async function mmCall(kind, name, body, method) {
+  const tok = await mm.token();
+  if (!tok) throw authError('auth');
+  if (kind === 'fn') {
+    const r = await fetch(SB.url + '/functions/v1/' + name, { method: 'POST', cache: 'no-store',
+      headers: { apikey: SB.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (!r.ok) throw new Error(name + ' ' + r.status);
+    return r.json();
+  }
+  const r = await mm.rest(kind === 'rpc' ? 'rpc/' + name : name, { method: method || 'POST', body: method === 'DELETE' ? undefined : JSON.stringify(body || {}) }, tok);
+  if (!r.ok) throw new Error(name + ' ' + r.status);
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
+}
+export const sbInfo = () => ({ url: SB.url, key: SB.key });
+
 /* =================== commun =================== */
 const PROVIDERS = { onedrive, google, mm };
 const LEGACY = { onedrive, google };
