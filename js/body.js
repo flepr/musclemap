@@ -95,8 +95,9 @@ const BACK_DETAILS = [[[99,60],[99,250]], [[70,262],[80,280]], [[82,300],[86,330
 /* ---------- corps féminin (v3.0) : même dessin, mêmes muscles, silhouette transformée ----------
    Torse : largeur multipliée selon la hauteur (épaules et taille plus étroites, hanches plus larges).
    Bras : un peu plus fins et légèrement écartés vers le bas (les mains passent à côté des hanches).
-   Poitrine : les 3 faisceaux du grand pectoral suivent la forme de la poitrine (le muscle est dessous).
-   Cheveux : chignon, posé sur la tête (pas un muscle). */
+   Pectoraux : le muscle a la même forme que chez l'homme (éventail de la clavicule et du sternum vers l'humérus) ;
+   la poitrine, posée dessus, n'est pas dessinée : la carte montre les muscles.
+   Cheveux : coupe mi-longue, sous les muscles (pas un muscle). */
 const F_WIDTH = [[0, .94], [66, .94], [78, .9], [90, .86], [125, .86], [160, .83], [196, .79], [214, .84], [236, 1.02], [256, 1.11], [300, 1.07], [345, .98], [400, .95], [460, .95]];
 const F_ARM_IDS = new Set(['bic_long', 'bic_court', 'brachial', 'brachiorad', 'flech', 'ext', 'tri_lat', 'tri_long', 'tri_med']);
 function table(t, y) {
@@ -105,19 +106,14 @@ function table(t, y) {
 }
 const fTorso = p => p.map(([x, y]) => [100 - (100 - x) * table(F_WIDTH, y), y]);
 const fArm = p => p.map(([x, y]) => [100 - ((100 - x) * .86 + Math.max(0, y - 150) * .07), y]);
-const F_PECS = {
-  pec_haut: [[[99,89],[88,87],[78,88],[68,94],[61,104],[58,113],[60.2,123.5],[63.7,117.7],[69,113.3],[75.5,111],[82.5,111],[89,113.3],[94.3,117.7],[97.5,123.5],[97.5,131.7],[99,132]]],
-  pec_mil:  [[[60.2,126.3],[63.7,120.5],[69,116.1],[75.5,113.8],[82.5,113.8],[89,116.1],[94.3,120.5],[97.5,126.3],[97.5,134.5]]],
-  pec_bas:  [[[97.5,137.5],[97.5,139.7],[93.1,146.8],[85.8,151.3],[79,152.5],[72.2,151.3],[64.9,146.8],[60.2,139.7],[59.8,130.1]]],
-};
-const F_HAIR_FRONT = [[100,7],[110,9],[117,15],[120,24],[120,34],[118,43],[116,35],[112,28],[106,24],[100,23],[94,24],[88,28],[84,35],[82,43],[80,34],[80,24],[83,15],[90,9]];
-const F_HAIR_BACK = [[100,7],[110,9],[118,16],[121,28],[121,40],[118,50],[112,57],[100,60],[88,57],[82,50],[79,40],[79,28],[82,16],[90,9]];
-const F_BUN = [[100,1],[106,3],[109,8],[106,13],[100,15],[94,13],[91,8],[94,3]];
+// Cheveux mi-longs (jusqu'aux épaules), dessinés sous les muscles : ils ne cachent jamais un trapèze
+const F_HAIR_FRONT = [[100,8],[111,10],[119,18],[122,30],[122,44],[123,58],[124,70],[121,78],[116,76],[115,62],[116,46],[115,32],[110,25],[100,22],[90,25],[85,32],[84,46],[85,62],[84,76],[79,78],[76,70],[77,58],[78,44],[78,30],[81,18],[89,10]];
+const F_HAIR_BACK = [[100,8],[111,10],[119,18],[122,30],[123,46],[124,62],[123,74],[118,80],[108,82],[100,82],[92,82],[82,80],[77,74],[76,62],[77,46],[78,30],[81,18],[89,10]];
 function femaleBase() {
   return BASE.map(([p, full], i) => [i >= 3 && i <= 5 ? fArm(p) : fTorso(p), full]);
 }
-function femaleList(list, pecs) {
-  return list.map(([id, polys]) => [id, (pecs && F_PECS[id] ? F_PECS[id] : polys).map(p => F_ARM_IDS.has(id) ? fArm(p) : fTorso(p))]);
+function femaleList(list) {
+  return list.map(([id, polys]) => [id, polys.map(p => F_ARM_IDS.has(id) ? fArm(p) : fTorso(p))]);
 }
 
 /* Pré-calcul des tracés (une fois par silhouette) : m = masculin (par défaut), f = féminin */
@@ -129,7 +125,7 @@ function prep(muscles, deco, details, hair) {
     details: details.flatMap(p => [smooth(p, false), smooth(mirror(p), false)]),
   };
 }
-const F_FRONT = femaleList(FRONT, true), F_BACK = femaleList(BACK, false);
+const F_FRONT = femaleList(FRONT), F_BACK = femaleList(BACK);
 const KINDS = {
   m: {
     base: BASE.flatMap(([p, full]) => full ? [smooth(p, true)] : both(p)),
@@ -138,9 +134,8 @@ const KINDS = {
   },
   f: {
     base: femaleBase().flatMap(([p, full]) => full ? [smooth(p, true)] : both(p)),
-    // pas de trait sur les pectoraux ni d'ombre de dentelé (sous la poitrine) ; traits des épaules et des obliques gardés
-    views: { front: prep(F_FRONT, [FRONT_DECO[0], FRONT_DECO[2]].map(fTorso), [0, 1].map(i => fTorso(FRONT_DETAILS[i])).concat([5, 6].map(i => fTorso(FRONT_DETAILS[i]))), [F_HAIR_FRONT, F_BUN]),
-             back: prep(F_BACK, [], BACK_DETAILS.map(fTorso), [F_HAIR_BACK, F_BUN]) },
+    views: { front: prep(F_FRONT, FRONT_DECO.map(fTorso), FRONT_DETAILS.map(fTorso), [F_HAIR_FRONT]),
+             back: prep(F_BACK, [], BACK_DETAILS.map(fTorso), [F_HAIR_BACK]) },
     lists: { front: F_FRONT, back: F_BACK },
   },
 };
