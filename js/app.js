@@ -11,7 +11,7 @@ import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats
 import * as NF from './notify.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '2.19';
+const VERSION = '3.0';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.0';
@@ -1095,7 +1095,7 @@ let opened = false, started = false;
 function countOpen() {
   if (opened || !started || !ui.unlocked) return;
   opened = true;
-  trackOpen({ connexion: connected() ? provider().statId : isLocal() ? 'sans-compte' : 'aucune', installee: isStandalone() ? 'oui' : 'non', langue: lang() });
+  trackOpen({ connexion: connected() ? provider().statId : isLocal() ? 'sans-compte' : 'aucune', installee: isStandalone() ? 'oui' : 'non', langue: lang(), silhouette: state.settings.body === 'f' ? 'f' : 'm' });
 }
 
 /* ---------- bulle : nom du muscle (ou groupe musculaire) touché sur le corps, pendant la saisie ---------- */

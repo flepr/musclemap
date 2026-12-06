@@ -85,7 +85,7 @@ function weekKey(d) {                          // semaine commençant le lundi
 }
 
 /* À chaque ouverture de l'app (une fois l'écran de connexion passé).
-   ctx : { connexion: 'google' | 'onedrive' | 'sans-compte', installee: 'oui' | 'non', langue: 'fr' | 'en' } */
+   ctx : { connexion: 'google' | 'onedrive' | 'sans-compte', installee: 'oui' | 'non', langue: 'fr' | 'en', silhouette: 'm' | 'f' (v3.0) } */
 export function trackOpen(ctx) {
   if (!statsAvailable() || !statsOn()) return;
   const s = read(), now = new Date(), d = dayKey(now), w = weekKey(now);
