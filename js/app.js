@@ -4,7 +4,7 @@ import { EXERCISES, EQUIP, EX_BY_ID } from './exercises.js';
 import { t, L, setLang, lang, locale } from './i18n.js';
 import { state, load, save, upsertSession, deleteSession, restoreSession, updateSettings, uid, parseData, mergeInto, serialize } from './store.js';
 import { allStates, targets, priority, nextTarget, isTracked, trackedMuscles, sessionGroups, knownMuscles, openSession, closeStale, closedCopy, liveEnds, AUTO_CLOSE } from './logic.js';
-import { bodyPair, groupFigure, PALETTES, heatColor } from './body.js';
+import { bodyPair, groupFigure, PALETTES, heatColor, setBodyKind } from './body.js';
 import { initSync, syncNow, login, logout, reconnect, connected, available, lastStatus, provider, loginOptions, lastProvider, isLocal, useLocal, migrating, accountsEnabled, deleteAccount, isBeta, setBeta, previousAccount, loginPending, setLastProvider, legacyAsk, legacyHop, legacySkip, legacyResult } from './sync.js';
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
@@ -14,7 +14,7 @@ import { isStandalone, guideHTML, installCard, startReminders, stopReminders, ma
 const VERSION = '2.19';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
-const NEWS = '2.16';
+const NEWS = '3.0';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s ? s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1) : s;
@@ -95,6 +95,7 @@ let draft = null;   // séance en cours de saisie
 
 /* ---------- rendu général ---------- */
 function render() {
+  setBodyKind(state.settings.body);
   if (!ui.unlocked) return;
   // séances oubliées fermées seulement après la première synchro : sinon une copie locale ancienne
   // écraserait une séance continuée entre-temps sur un autre appareil
@@ -266,12 +267,12 @@ function legacyCard() {
 /* ---------- carte « Nouveautés » ---------- */
 function newsCard() {
   if (!state.settings.onboarded || state.settings.news === NEWS) return '';
-  const items = [1, 2, 3].map(n => `<li><b>${esc(t('news' + n + 'Title'))}</b><span>${esc(t('news' + n + 'Text'))}</span></li>`).join('');
+  const items = [1, 2].map(n => `<li><b>${esc(t('news' + n + 'Title'))}</b><span>${esc(t('news' + n + 'Text'))}</span>${n === 1 ? bodySeg(state.settings.body, 'c2') : ''}</li>`).join('');
   return `<section class="card newscard" aria-labelledby="news-h">
     <div class="nhead"><div class="tmain"><small>${esc(t('newsEyebrow'))}</small><b id="news-h">${esc(t('newsTitle', { v: NEWS }))}</b></div>
       <button class="iconbtn" data-act="newsx" aria-label="${esc(t('close'))}">${I.x.replace('width="22" height="22"', 'width="20" height="20"')}</button></div>
     <ul class="nlist">${items}</ul>
-    <div class="ibtns"><button class="btn small acc" data-act="newsgo">${esc(t('newsTry'))}</button><button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
+    <div class="ibtns"><button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
   </section>`;
 }
 
@@ -726,6 +727,8 @@ function groupExercises(g) {
 }
 
 /* ---------- réglages ---------- */
+/* Silhouette de la carte (v3.0) : masculine (défaut) ou féminine ; ne change que le dessin */
+const bodySeg = (cur, cls) => seg('body', cur === 'f' ? 'f' : 'm', [{ v: 'm', html: esc(t('bodyM')) }, { v: 'f', html: esc(t('bodyF')) }], cls);
 function seg(name, cur, opts, cls = 'c3') {
   return `<div class="seg ${cls}" role="radiogroup">${opts.map(o => `<button role="radio" aria-checked="${o.v === cur}" data-act="${name}" data-v="${o.v}">${o.html}</button>`).join('')}</div>`;
 }
@@ -765,6 +768,10 @@ function viewSettings() {
     <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('theme'))}</h2>
       ${seg('theme', s.theme, [{ v: 'auto', html: `${esc(t('themeAuto'))}<small>${esc(autoThemeName)}</small>` }, { v: 'light', html: `<span class="ico">${I.sun}${esc(t('themeLight'))}</span>` }, { v: 'dark', html: `<span class="ico">${I.moon}${esc(t('themeDark'))}</span>` }])}
       <p class="note">${esc(t('themeNote'))}</p></section>
+
+    <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('bodySec'))}</h2>
+      ${bodySeg(s.body, 'c2')}
+      <p class="note">${esc(t('bodyNote'))}</p></section>
 
     <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('recovery'))}</h2>
       <div class="group">
@@ -980,7 +987,8 @@ function onbHTML() {
   if (step === 1) {
     const demo = { pec_haut: 1, pec_mil: 1, delt_ant: 1, tri_lat: 1, tri_long: 1, tri_med: 1, quad_ext: 2, quad_droit: 2, quad_int: 2, dorsal: 3, gastro: 3, soleaire: 3, ischio_bf: 3, ischio_st: 3 };
     const fill = m => demo[m] === 1 ? heatColor(p, .75) : demo[m] === 2 ? heatColor(p, .35) : demo[m] === 3 ? p.target : p.steel;
-    body = `${num(1)}<h2 class="h1">${esc(t('onbWelcomeTitle'))}</h2><div class="hero">${bodyPair(fill, p, { label: t('onbWelcomeTitle') })}</div><p>${esc(t('onbWelcomeText'))}</p>`;
+    body = `${num(1)}<h2 class="h1">${esc(t('onbWelcomeTitle'))}</h2><div class="hero">${bodyPair(fill, p, { label: t('onbWelcomeTitle') })}</div>
+      <div class="bodypick"><span>${esc(t('bodyPick'))}</span>${bodySeg(state.settings.body, 'c2')}</div><p>${esc(t('onbWelcomeText'))}</p>`;
   } else if (step === 2) {
     body = `${num(2)}<h2 class="h1">${esc(t('onbTrackTitle'))}</h2><p>${esc(t('onbTrackText'))}</p><div>${trackList()}</div>`;
   } else if (step === 3) {
@@ -1009,6 +1017,7 @@ function articleHTML(a) {
     <div class="scroll"><article class="article">${content}</article></div>`;
 }
 function renderOverlay() {
+  setBodyKind(state.settings.body);
   const o = $('#overlay');
   if (!ui.overlay) { o.innerHTML = ''; if (!ui.sheet) document.body.classList.remove('locked'); return; }
   const prev = o.querySelector('.scroll'), y = prev ? prev.scrollTop : 0;
@@ -1178,7 +1187,6 @@ document.addEventListener('click', e => {
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
     case 'livefinish': finishLive(); break;
     case 'newsx': updateSettings({ news: NEWS }); render(); break;
-    case 'newsgo': updateSettings({ news: NEWS }); ui.tab = 'muscles'; ui.search = 'dips'; window.scrollTo(0, 0); render(); break;
     case 'finishworkout': commitWorkout(true); break;
     case 'edit': { const s = state.sessions.find(x => x.id === d.id); if (s) openWorkout(s); break; }
     case 'sheet': openSheet(d.g); break;
@@ -1243,6 +1251,7 @@ document.addEventListener('click', e => {
     case 'import': $('#importInput').click(); break;
     case 'lang': updateSettings({ lang: d.v }); setLang(d.v); render(); break;
     case 'theme': updateSettings({ theme: d.v }); applyTheme(); render(); break;
+    case 'body': updateSettings({ body: d.v }); if (ui.overlay) renderOverlay(); else render(); break;
     case 'entry': updateSettings({ entry: d.v }); render(); break;
     case 'stats': setStats(!statsOn()); render(); break;
     case 'step': { const k = d.k, dir = +d.d; if (!canStep(k, dir)) break; const v = state.settings[k] + dir * LIMITS[k][2]; const patch = { [k]: v };
