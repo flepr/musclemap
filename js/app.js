@@ -11,7 +11,7 @@ import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats
 import * as NF from './notify.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.0';
+const VERSION = '3.0.1';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.0';
@@ -448,10 +448,78 @@ function viewHistory() {
       <div class="tile"><b>${groups7.size}<small>/${groupsTracked.length}</small></b><span>${esc(t('tileGroups'))}</span></div>
       <div class="tile tgt"><b>${nTarget}</b><span>${esc(t('tileTarget'))}</span></div>
     </div>
-    <div class="card weekcard"><div class="wkhead"><span>${esc(new Date(now).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).toLocaleUpperCase(locale()))}</span><span>${esc(t('week', { n: isoWeek(new Date(now)) }))}</span></div><div class="wk">${wk}</div></div>
+    <button class="card weekcard" data-act="cal" aria-label="${esc(t('calOpen'))}"><div class="wkhead"><span>${esc(new Date(now).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).toLocaleUpperCase(locale()))}</span><span>${esc(t('week', { n: isoWeek(new Date(now)) }))}${I.chev}</span></div><div class="wk">${wk}</div></button>
     <div style="display:flex;flex-direction:column;gap:8px">${html || `<div class="empty">${esc(t('noSessions'))}</div>`}</div>
   </div>`;
 }
+
+/* Vue mensuelle (toucher le calendrier de la semaine) : du mois en cours jusqu'au mois de la toute première séance */
+function calBounds() {
+  const now = new Date(), max = now.getFullYear() * 12 + now.getMonth();
+  let min = max;
+  for (const s of state.sessions) { const d = new Date(s.datetime); min = Math.min(min, d.getFullYear() * 12 + d.getMonth()); }
+  return { min, max };
+}
+function openCal() { const n = new Date(); ui.sheet = { cal: { y: n.getFullYear(), m: n.getMonth() } }; document.body.classList.add('locked'); renderSheet(); }
+function calMove(step) {
+  if (!ui.sheet || !ui.sheet.cal) return;
+  const { min, max } = calBounds(), c = ui.sheet.cal;
+  const k = Math.max(min, Math.min(max, c.y * 12 + c.m + step));
+  if (k === c.y * 12 + c.m) return;
+  ui.sheet.cal = { y: Math.floor(k / 12), m: k % 12 };
+  renderSheet();
+}
+function renderCalSheet() {
+  const { y, m } = ui.sheet.cal, { min, max } = calBounds(), k = y * 12 + m;
+  const now = Date.now(), today = startOfDay(now).getTime();
+  const first = new Date(y, m, 1), nDays = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const byDay = new Map();
+  for (const s of state.sessions) {
+    const d = new Date(s.datetime);
+    if (d.getFullYear() !== y || d.getMonth() !== m) continue;
+    const key = d.getDate();
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(s);
+  }
+  const nSess = [...byDay.values()].reduce((a, l) => a + l.length, 0);
+  let cells = t('weekdaysShort').map(n => `<span class="dn">${esc(n)}</span>`).join('');
+  for (let i = 0; i < lead; i++) cells += '<span class="d blank"></span>';
+  for (let dd = 1; dd <= nDays; dd++) {
+    const ts = new Date(y, m, dd).getTime(), list = byDay.get(dd), cls = `d${list ? ' on' : ''}${ts === today ? ' today' : ''}${ts > now ? ' future' : ''}`;
+    if (list) {
+      const s = list.sort((a, b) => new Date(b.datetime) - new Date(a.datetime))[0];
+      cells += `<button class="${cls}" data-act="calday" data-id="${esc(s.id)}" aria-label="${esc(t('options', { d: fmtLong(s.datetime) }))}">${dd}${list.length > 1 ? '<i class="x2"></i>' : ''}</button>`;
+    } else cells += `<span class="${cls}">${dd}</span>`;
+  }
+  for (let i = lead + nDays; i < 42; i++) cells += '<span class="d blank"></span>';
+  const title = first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).toLocaleUpperCase(locale());
+  const count = nSess === 0 ? t('calNone') : nSess === 1 ? t('calCount1') : t('calCount', { n: nSess });
+  $('#sheet').innerHTML = `<div class="sheet-wrap"><div class="sheet-bg" data-act="closesheet"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab"></div>
+      <div class="scroll">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px">
+          <div style="flex:1;min-width:0"><h2 id="sh-t">${esc(t('calTitle'))}</h2></div>
+          <button class="iconbtn" data-act="closesheet" aria-label="${esc(t('close'))}" style="margin:-6px -8px 0 0;flex:none">${I.x}</button>
+        </div>
+        <div class="calnav">
+          <button class="iconbtn" data-act="calprev" aria-label="${esc(t('calPrev'))}"${k <= min ? ' disabled' : ''}>${I.back}</button>
+          <div class="calm"><b aria-live="polite">${esc(title)}</b><span>${esc(count)}</span></div>
+          <button class="iconbtn" data-act="calnext" aria-label="${esc(t('calNext'))}"${k >= max ? ' disabled' : ''}>${I.chev}</button>
+        </div>
+        <div class="wk calgrid">${cells}</div>
+        <div class="calfoot">${k < max ? `<button class="linkbtn" data-act="caltoday">${esc(t('calToday'))}</button>` : `<span class="note" style="padding:0">${esc(t(state.sessions.length ? 'calHint' : 'noSessions'))}</span>`}</div>
+      </div>
+      <div class="foot" style="padding-top:4px"></div>
+    </section></div>`;
+}
+let calTouch = null;
+document.addEventListener('touchstart', e => { calTouch = e.target.closest && e.target.closest('.calgrid') && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!calTouch) return;
+  const dx = e.changedTouches[0].clientX - calTouch.x, dy = e.changedTouches[0].clientY - calTouch.y;
+  calTouch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) calMove(dx > 0 ? -1 : 1);
+}, { passive: true });
 
 /* ---------- onglet Muscles ---------- */
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -685,6 +753,7 @@ function addToWorkout(list) {
 }
 function closeSheet() { ui.sheet = null; $('#sheet').innerHTML = ''; if (!ui.overlay) document.body.classList.remove('locked'); }
 function renderSheet() {
+  if (ui.sheet.cal) return renderCalSheet();
   if (ui.sheet.ex) return renderExSheet();
   const g = ui.sheet.g, p = pal(), states = allStates(), last = {};
   for (const s of state.sessions) { const ts = new Date(s.datetime).getTime(); for (const m of s.muscles) if (!last[m] || ts > last[m]) last[m] = ts; }
@@ -1190,6 +1259,11 @@ document.addEventListener('click', e => {
     case 'finishworkout': commitWorkout(true); break;
     case 'edit': { const s = state.sessions.find(x => x.id === d.id); if (s) openWorkout(s); break; }
     case 'sheet': openSheet(d.g); break;
+    case 'cal': openCal(); break;
+    case 'calprev': calMove(-1); break;
+    case 'calnext': calMove(1); break;
+    case 'caltoday': { const n = new Date(); ui.sheet.cal = { y: n.getFullYear(), m: n.getMonth() }; renderSheet(); break; }
+    case 'calday': { const s = state.sessions.find(x => x.id === d.id); closeSheet(); if (s) openWorkout(s); break; }
     case 'ex': openEx(d.id, d.from); break;
     case 'exlist': ui.exGroup = d.g || null; ui.exEq = 'all'; closeSheet(); ui.overlay = 'exlist'; document.body.classList.add('locked'); renderOverlay(); { const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; } break;
     case 'exeq': ui.exEq = d.v; renderOverlay(); break;

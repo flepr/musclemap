@@ -188,6 +188,22 @@ input, select { font: inherit; color: var(--ink); }
 .wk .d.on { background: var(--accent); color: #fff; font-weight: 700; }
 .wk .d.today { box-shadow: inset 0 0 0 2px var(--ink); }
 .wk .d.future { color: var(--faint); font-weight: 500; }
+.weekcard { display: block; width: 100%; text-align: left; color: inherit; }
+.weekcard:active { transform: scale(.985); }
+.wkhead span:last-child { display: inline-flex; align-items: center; gap: 2px; }
+.wkhead .chev { width: 15px; height: 15px; margin-right: -2px; color: var(--chev); }
+.calnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px -8px 10px; }
+.calnav .iconbtn[disabled] { opacity: .25; pointer-events: none; }
+.calnav .iconbtn .chev { width: 22px; height: 22px; }
+.calm { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.calm b { font-size: 14px; font-weight: 700; letter-spacing: .14em; }
+.calm span { font-size: 13px; color: var(--muted); }
+.calgrid { touch-action: pan-y; row-gap: 8px; }
+.calgrid .d { position: relative; width: 40px; height: 40px; font-size: 16px; }
+.calgrid button.d { color: #fff; }
+.calgrid .d .x2 { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: rgba(255,255,255,.85); }
+.calfoot .linkbtn { margin: 0; }
+.calfoot { display: flex; justify-content: center; min-height: 44px; align-items: center; padding: 10px 0 0; }
 .scard { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
 .scard h3 { margin: 0; font-size: 17px; font-weight: 600; }
 .scard .meta { font-size: 13px; color: var(--muted); }

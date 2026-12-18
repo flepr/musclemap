@@ -136,6 +136,7 @@ const S = {
     sessionMeta: '{t} · {m} muscles · {g} groupes musculaires', options: 'Modifier la séance du {d}',
     noSessions: 'Aucune séance enregistrée pour le moment.',
     weekdaysShort: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'],
+    calOpen: 'Voir le calendrier du mois', calTitle: 'Calendrier', calPrev: 'Mois précédent', calNext: 'Mois suivant', calToday: 'Revenir au mois en cours', calCount: '{n} séances', calCount1: '1 séance', calNone: 'Aucune séance', calHint: 'Touche un jour rouge pour ouvrir sa séance.',
 
     muscles: 'Explorer', musclesMeta: '34 muscles · {e} exercices', search: 'Muscle ou exercice : dips, ischios…', searchLabel: 'Rechercher un muscle ou un exercice', searchClear: 'Effacer la recherche', qWholeGroup: 'Groupe musculaire entier · {n} muscles', qChecked: '{x} : coché', qUnchecked: '{x} : décoché', qExAdded: '{x} · {n} muscles cochés', qExAdded1: '{x} · 1 muscle coché', qAllIn: 'cochés',
     basics: 'LES BASES', noResult: 'Aucun muscle ni exercice ne correspond.',
@@ -350,6 +351,7 @@ const S = {
     sessionMeta: '{t} · {m} muscles · {g} muscle groups', options: 'Edit the workout of {d}',
     noSessions: 'No workouts logged yet.',
     weekdaysShort: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'],
+    calOpen: 'See the month calendar', calTitle: 'Calendar', calPrev: 'Previous month', calNext: 'Next month', calToday: 'Back to this month', calCount: '{n} workouts', calCount1: '1 workout', calNone: 'No workouts', calHint: 'Tap a red day to open its workout.',
 
     muscles: 'Explore', musclesMeta: '34 muscles · {e} exercises', search: 'Muscle or exercise: dips, hamstrings…', searchLabel: 'Search a muscle or an exercise', searchClear: 'Clear search', qWholeGroup: 'Whole muscle group · {n} muscles', qChecked: '{x}: ticked', qUnchecked: '{x}: unticked', qExAdded: '{x} · {n} muscles ticked', qExAdded1: '{x} · 1 muscle ticked', qAllIn: 'ticked',
     basics: 'THE BASICS', noResult: 'No muscle or exercise matches.',
