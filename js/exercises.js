@@ -134,7 +134,7 @@ export const EXERCISES = [
   /* ---------- triceps ---------- */
   E('skull', 'bb db', 'Barre au front', 'Skull crushers', [TRI], 'skull crusher, lying triceps extension, french press, extension couché'),
   E('oh_db', 'db', 'Extension au-dessus de la tête', 'Overhead triceps extension', ['tri_long', 'tri_med'], 'extension nuque haltère, overhead extension, extension triceps assis'),
-  E('oh_cb', 'cb', 'Extension nuque à la poulie', 'Overhead cable extension', ['tri_long', 'tri_med'], 'cable overhead extension, extension corde derrière la tête'),
+  E('oh_cb', 'cb', 'Extension au-dessus de la tête à la poulie', 'Overhead cable extension', ['tri_long', 'tri_med'], 'extension nuque poulie, cable overhead extension, overhead rope extension, extension corde derrière la tête, extension triceps poulie basse', { fr: 'Poulie à hauteur de tête ou plus bas, en tournant le dos à la poulie : bras levé, le chef long est étiré et travaille le plus.', en: 'Cable at head height or lower, facing away: with the arm overhead, the long head is stretched and does the most work.' }),
   E('pushdown', 'cb', 'Extension à la poulie haute', 'Triceps pushdown', ['tri_lat', 'tri_med'], 'pushdown, extension triceps poulie, corde, rope pushdown, poussée poulie, triceps poulie'),
   E('pushdown_rev', 'cb', 'Extension poulie prise inversée', 'Reverse-grip pushdown', ['tri_med', 'tri_lat'], 'reverse grip pushdown, supination pushdown'),
   E('kickback', 'db cb', 'Kickback', 'Triceps kickback', ['tri_lat', 'tri_med'], 'kick back, extension buste penché'),

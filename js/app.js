@@ -11,7 +11,7 @@ import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats
 import * as NF from './notify.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.0.1';
+const VERSION = '3.0.2';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.0';
@@ -630,7 +630,9 @@ const exName = x => x[lang()] || x.en;
 const exOther = x => lang() === 'fr' ? x.en : x.fr;
 const exEq = x => x.eq.map(e => L(EQUIP[e])).join(' · ');
 const exGroups = x => sessionGroups(x.m);
-const exWords = x => x._w || (x._w = norm([x.fr, x.en, x.a].join(' ')).replace(/[-’'(),]/g, ' ').split(/\s+/).filter(Boolean));
+/* mots cherchables : noms, autres noms, et le groupe du muscle principal (« triceps » ramène tous les
+   exercices de triceps, pas seulement ceux qui ont le mot dans leur nom) */
+const exWords = x => x._w || (x._w = norm([x.fr, x.en, x.a, GROUPS[GROUP_OF[x.m[0]]].fr, GROUPS[GROUP_OF[x.m[0]]].en].join(' ')).replace(/[-’'(),]/g, ' ').split(/\s+/).filter(Boolean));
 /* chaque mot tapé doit commencer un mot du nom ou d'un autre nom ; le nom dans la langue de l'app passe devant */
 function searchExercises(q) {
   const words = q.replace(/[-’']/g, ' ').split(/\s+/).filter(Boolean);
