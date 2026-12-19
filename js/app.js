@@ -11,7 +11,7 @@ import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats
 import * as NF from './notify.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.0.2';
+const VERSION = '3.0.3';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.0';
@@ -534,12 +534,12 @@ function groupThumb(g) {
   return groupFigure(ms, m => { const i = ms.indexOf(m); return i < 0 ? p.dim : p.tones[i]; }, p, gName(g));
 }
 /* Barre de recherche (Carte, Explorer, Séance) : croix pour effacer dès qu'il y a du texte */
-function searchBox(scope, value) {
-  return `<label class="search">${I.search}<span class="sr">${esc(t('searchLabel'))}</span><input type="search" data-q="${scope}" value="${esc(value)}" placeholder="${esc(t('search'))}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${value ? `<button type="button" class="sclear" data-act="clearq" data-q="${scope}" aria-label="${esc(t('searchClear'))}">${I.clear}</button>` : ''}</label>`;
+function searchBox(scope, value, ph = 'search') {
+  return `<label class="search">${I.search}<span class="sr">${esc(t(ph === 'search' ? 'searchLabel' : 'exSearchLabel'))}</span><input type="search" data-q="${scope}" value="${esc(value)}" placeholder="${esc(t(ph))}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${value ? `<button type="button" class="sclear" data-act="clearq" data-q="${scope}" aria-label="${esc(t('searchClear'))}">${I.clear}</button>` : ''}</label>`;
 }
-function getQ(scope) { return scope === 'map' ? ui.qMap : scope === 'workout' ? (draft ? draft.q : '') : ui.search; }
-function setQ(scope, v) { if (scope === 'map') ui.qMap = v; else if (scope === 'workout') { if (draft) draft.q = v; } else ui.search = v; }
-function rerenderQ(scope) { if (scope === 'workout') renderOverlay(); else render(); }
+function getQ(scope) { return scope === 'map' ? ui.qMap : scope === 'workout' ? (draft ? draft.q : '') : scope === 'ex' ? (ui.exQ || '') : ui.search; }
+function setQ(scope, v) { if (scope === 'map') ui.qMap = v; else if (scope === 'workout') { if (draft) draft.q = v; } else if (scope === 'ex') ui.exQ = v; else ui.search = v; }
+function rerenderQ(scope) { if (scope === 'workout' || scope === 'ex') renderOverlay(); else render(); }
 function focusQ(scope, pos) {
   const q = document.querySelector(`input[data-q="${scope}"]`);
   if (q) { q.focus(); if (pos != null) try { q.setSelectionRange(pos, pos); } catch (er) {} }
@@ -630,9 +630,9 @@ const exName = x => x[lang()] || x.en;
 const exOther = x => lang() === 'fr' ? x.en : x.fr;
 const exEq = x => x.eq.map(e => L(EQUIP[e])).join(' · ');
 const exGroups = x => sessionGroups(x.m);
-/* mots cherchables : noms, autres noms, et le groupe du muscle principal (« triceps » ramène tous les
+/* mots cherchables : noms, autres noms, matériel, et le groupe du muscle principal (« triceps » ramène tous les
    exercices de triceps, pas seulement ceux qui ont le mot dans leur nom) */
-const exWords = x => x._w || (x._w = norm([x.fr, x.en, x.a, GROUPS[GROUP_OF[x.m[0]]].fr, GROUPS[GROUP_OF[x.m[0]]].en].join(' ')).replace(/[-’'(),]/g, ' ').split(/\s+/).filter(Boolean));
+const exWords = x => x._w || (x._w = norm([x.fr, x.en, x.a, GROUPS[GROUP_OF[x.m[0]]].fr, GROUPS[GROUP_OF[x.m[0]]].en, ...x.eq.flatMap(e => [EQUIP[e].fr, EQUIP[e].en])].join(' ')).replace(/[-’'(),]/g, ' ').split(/\s+/).filter(Boolean));
 /* chaque mot tapé doit commencer un mot du nom ou d'un autre nom ; le nom dans la langue de l'app passe devant */
 function searchExercises(q) {
   const words = q.replace(/[-’']/g, ' ').split(/\s+/).filter(Boolean);
@@ -690,19 +690,23 @@ function renderExSheet() {
     </section></div>`;
 }
 function exListHTML() {
-  const g = ui.exGroup, eq = ui.exEq || 'all';
+  const g = ui.exGroup, eq = ui.exEq || 'all', q = (ui.exQ || '').trim();
   let xs = g ? exercisesFor(g) : EXERCISES;
+  // recherche : résultats classés (le nom qui commence par le texte tapé d'abord), sans regroupement
+  if (q) { const ok = new Set(xs); xs = searchExercises(norm(q)).filter(x => ok.has(x)); }
   if (eq !== 'all') xs = xs.filter(x => x.eq.includes(eq));
   const chip = (v, label) => `<button class="chip" data-act="exeq" data-v="${v}" aria-pressed="${eq === v}">${esc(label)}</button>`;
   const chips = chip('all', t('exAllEq')) + Object.keys(EQUIP).map(k => chip(k, L(EQUIP[k]))).join('');
   let list = '';
-  if (!xs.length) list = `<div class="empty">${esc(t('exNone'))}</div>`;
+  if (!xs.length) list = `<div class="empty">${esc(t(q ? 'exNoMatch' : 'exNone'))}</div>`;
+  else if (q) list = `<section class="col6" style="padding-top:8px"><h2 class="sect">${esc(t('exercises'))} · ${xs.length}</h2>${xs.map(x => exRow(x)).join('')}</section>`;
   else if (g) list = `<div class="col6">${xs.map(x => exRow(x)).join('')}</div>`;
   else for (const f of FAMILIES) for (const gg of f.groups) {
     const here = xs.filter(x => GROUP_OF[x.m[0]] === gg);
     if (here.length) list += `<section class="col6" style="padding-top:8px"><h2 class="sect">${esc(gName(gg))} · ${here.length}</h2>${here.map(x => exRow(x)).join('')}</section>`;
   }
   return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('back'))}">${I.back}</button><h1>${esc(g ? t('exFor', { g: gName(g) }) : t('exercises'))}</h1><span></span></div>
+    <div class="wsearch">${searchBox('ex', ui.exQ || '', 'exSearch')}</div>
     <div class="scroll"><div class="chips" role="group">${chips}</div><div class="olist exlist">${list}</div></div>`;
 }
 
@@ -1267,7 +1271,7 @@ document.addEventListener('click', e => {
     case 'caltoday': { const n = new Date(); ui.sheet.cal = { y: n.getFullYear(), m: n.getMonth() }; renderSheet(); break; }
     case 'calday': { const s = state.sessions.find(x => x.id === d.id); closeSheet(); if (s) openWorkout(s); break; }
     case 'ex': openEx(d.id, d.from); break;
-    case 'exlist': ui.exGroup = d.g || null; ui.exEq = 'all'; closeSheet(); ui.overlay = 'exlist'; document.body.classList.add('locked'); renderOverlay(); { const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; } break;
+    case 'exlist': ui.exGroup = d.g || null; ui.exEq = 'all'; ui.exQ = ''; closeSheet(); ui.overlay = 'exlist'; document.body.classList.add('locked'); renderOverlay(); { const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; } break;
     case 'exeq': ui.exEq = d.v; renderOverlay(); break;
     case 'closesheet': closeSheet(); break;
     case 'syncnow': syncNow(); break;
