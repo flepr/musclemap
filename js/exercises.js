@@ -179,7 +179,7 @@ export const EXERCISES = [
   /* ---------- fessiers ---------- */
   E('hipthrust', 'bb mc', 'Hip thrust', 'Hip thrust', ['fess_grand'], 'hip thrust barre, poussée de hanche'),
   E('bridge', 'bw bb', 'Pont fessier', 'Glute bridge', ['fess_grand'], 'glute bridge, pont, relevé de bassin au sol'),
-  E('kick_cb', 'cb mc', 'Kickback fessier à la poulie', 'Cable glute kickback', ['fess_grand'], 'glute kickback, extension de hanche poulie, ruade poulie'),
+  E('kick_cb', 'cb mc', 'Kickback fessier (poulie ou machine)', 'Glute kickback (cable or machine)', ['fess_grand'], 'glute kickback, cable kickback, rear kick, glute kick, kickback machine, machine à fessiers, glute machine, extension de hanche à la poulie, extension de hanche à la machine, hip extension machine, ruade à la poulie, ruade à la machine'),
   E('donkey', 'bw band', 'Ruade (kickback au sol)', 'Donkey kick', ['fess_grand'], 'donkey kicks, ruades'),
   E('pullthrough', 'cb', 'Pull-through à la poulie', 'Cable pull-through', ['fess_grand', ISCH], 'pull through'),
   E('abduct_mc', 'mc', 'Machine à abducteurs', 'Hip abduction machine', ['fess_moy'], 'abducteurs machine, abduction machine, hip abductor'),
