@@ -9,12 +9,13 @@ import { initSync, syncNow, login, logout, reconnect, connected, available, last
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
 import * as NF from './notify.js';
+import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.0.4';
+const VERSION = '3.1.0';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
-const NEWS = '3.0';
+const NEWS = '3.1';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s ? s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1) : s;
@@ -53,6 +54,7 @@ const I = {
   flask: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></svg>',
   google: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>',
   microsoft: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>',
+  share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3m0 0-4 4m4-4 4 4"/><path d="M8 9.5H6.5A2.5 2.5 0 0 0 4 12v6.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V12a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>',
   target: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
 };
 
@@ -264,16 +266,91 @@ function legacyCard() {
   </section>`;
 }
 
-/* ---------- carte « Nouveautés » ---------- */
+/* ---------- carte « Nouveautés » ----------
+   v3.1 : partage d'une image. Qui n'a jamais fermé la carte de la 3.0 voit aussi le choix de la silhouette. */
 function newsCard() {
   if (!state.settings.onboarded || state.settings.news === NEWS) return '';
-  const items = [1, 2].map(n => `<li><b>${esc(t('news' + n + 'Title'))}</b><span>${esc(t('news' + n + 'Text'))}</span>${n === 1 ? bodySeg(state.settings.body, 'c2') : ''}</li>`).join('');
+  const missed30 = state.settings.news !== '3.0';
+  const item = (k, extra = '') => `<li><b>${esc(t('news' + k + 'Title'))}</b><span>${esc(t('news' + k + 'Text'))}</span>${extra}</li>`;
+  const items = item('31') + (missed30 ? item('1', bodySeg(state.settings.body, 'c2')) : '');
   return `<section class="card newscard" aria-labelledby="news-h">
     <div class="nhead"><div class="tmain"><small>${esc(t('newsEyebrow'))}</small><b id="news-h">${esc(t('newsTitle', { v: NEWS }))}</b></div>
       <button class="iconbtn" data-act="newsx" aria-label="${esc(t('close'))}">${I.x.replace('width="22" height="22"', 'width="20" height="20"')}</button></div>
     <ul class="nlist">${items}</ul>
-    <div class="ibtns"><button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
+    <div class="ibtns">${state.sessions.length ? `<button class="btn small acc" data-act="newsshare">${esc(t('newsShare'))}</button>` : ''}<button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
   </section>`;
+}
+
+/* ---------- image à partager (v3.1, js/share.js) ----------
+   « Partager ma carte » (onglet Carte) ou icône de partage d'une séance (écran de la séance, toast de fin).
+   L'image est préparée dès l'ouverture : Safari n'accepte le menu de partage que juste après un toucher. */
+function shareSpec(kind, id, format) {
+  setBodyKind(state.settings.body);
+  const p = PALETTES.dark, green = heatColor(p, 1);
+  const base = { format, lang: locale(), views: [t('viewFront'), t('viewBack')], foot: ['musclem.app', t('imgFoot')] };
+  if (kind === 'session') {
+    const s = state.sessions.find(x => x.id === id);
+    if (!s) return null;
+    const ms = knownMuscles(s.muscles), set = new Set(ms), sg = sessionGroups(ms);
+    const names = sg.map(x => gName(x.group));
+    const title = names.length <= 4 ? listText(names) : listText(names.slice(0, 3), names.length - 3);
+    const sub = `${ms.length === 1 ? t('counter1m') : t('counterM', { n: ms.length })} · ${sg.length === 1 ? t('counter1g') : t('counterG', { n: sg.length })}`;
+    return { ...base, eyebrow: `${fmtLong(s.datetime)} · ${fmtTime(s.datetime)}`, session: { title, sub },
+      svg: bodyPair(m => set.has(m) ? green : isTracked(m) ? p.dim : p.off, p), legend: [{ color: green, label: t('imgWorked') }] };
+  }
+  const states = allStates(), tracked = ALL_MUSCLES.filter(isTracked);
+  const n = tracked.filter(m => states[m].state === 'recover').length;
+  const ready = tracked.filter(m => states[m].state === 'ready').length, tgt = tracked.filter(m => states[m].state === 'target').length;
+  const parts = [];
+  if (ready) parts.push(t(ready === 1 ? 'imgReady1' : 'imgReady', { n: ready }));
+  parts.push(tgt ? t(tgt === 1 ? 'imgTarget1' : 'imgTarget', { n: tgt }) : t('imgNoTarget'));
+  const legend = [{ color: green, label: t('stRecover') }, { color: p.steel, label: t('stReady') }, { color: p.target, label: t('stTarget') }];
+  return { ...base, eyebrow: fmtLong(Date.now()), state: { n, of: tracked.length, color: green, label: t(n === 1 ? 'imgRec1' : 'imgRec'), sub: parts.join(' · ') },
+    svg: bodyPair(mapFill(states, p), p), legend };
+}
+function openShare(kind, id) {
+  if (kind === 'session' && !state.sessions.some(x => x.id === id)) return;
+  if (ui.sheet) closeSheet();
+  ui.share = { kind, id: id || null, format: ui.shareFmt || 'story', back: ui.overlay === 'workout' && draft ? 'workout' : null, tok: 0 };
+  ui.overlay = 'share'; document.body.classList.add('locked');
+  makeShare();
+}
+async function makeShare() {
+  const sh = ui.share, tok = ++sh.tok;
+  if (sh.url) URL.revokeObjectURL(sh.url);
+  sh.url = null; sh.file = null; sh.err = false;
+  renderOverlay();
+  try {
+    const blob = await drawImage(shareSpec(sh.kind, sh.id, sh.format));
+    if (ui.share !== sh || sh.tok !== tok) return;
+    const day = new Date(sh.kind === 'session' ? state.sessions.find(x => x.id === sh.id).datetime : Date.now());
+    const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    sh.file = new File([blob], `musclemap-${t(sh.kind === 'session' ? 'imgFileSession' : 'imgFileMap')}-${ymd}.png`, { type: 'image/png' });
+    sh.url = URL.createObjectURL(blob);
+  } catch (e) {
+    if (ui.share !== sh || sh.tok !== tok) return;
+    sh.err = true;
+  }
+  if (ui.overlay === 'share' && ui.share === sh) renderOverlay();
+}
+function closeShare() {
+  const sh = ui.share;
+  if (sh && sh.url) URL.revokeObjectURL(sh.url);
+  ui.share = null;
+  if (sh && sh.back === 'workout' && draft) { ui.overlay = 'workout'; renderOverlay(); }
+  else closeOverlay();
+}
+function shareHTML() {
+  const sh = ui.share, [W, H] = FORMATS[sh.format];
+  const size = `width:min(100%, calc(min(58vh, 560px) * ${(W / H).toFixed(4)}));aspect-ratio:${W} / ${H}`;
+  const prev = sh.url
+    ? `<img class="shimg" src="${sh.url}" alt="${esc(t('sharePreview'))}" style="${size}">`
+    : `<div class="shimg wait" style="${size}"><span>${esc(t(sh.err ? 'shareError' : 'shareMaking'))}</span></div>`;
+  const can = sh.file ? canShareFile(sh.file) : !!(navigator.share && navigator.canShare);
+  const fmt = seg('sharefmt', sh.format, [{ v: 'story', html: esc(t('shareStory')) }, { v: 'post', html: esc(t('sharePost')) }], 'c2');
+  return `<div class="ohdr"><button class="iconbtn" data-act="sharex" aria-label="${esc(t('back'))}">${I.back}</button><h1>${esc(t(sh.kind === 'session' ? 'shareTitleSession' : 'shareTitleMap'))}</h1><span></span></div>
+    <div class="scroll"><div class="shwrap">${fmt}<div class="shprev">${prev}</div><p class="note">${esc(t(can ? 'shareNote' : 'shareNoteSave'))}</p></div></div>
+    <div class="ofoot"><div class="in"><button class="btn" data-act="sharego"${sh.file ? '' : ' disabled'}>${can ? I.share : I.dl}${esc(t(can ? 'shareBtn' : 'shareSave'))}</button></div></div>`;
 }
 
 /* ---------- rappels (v2.19, js/notify.js) : carte d'activation sur l'onglet Carte, une seule fois,
@@ -402,6 +479,7 @@ function viewMap() {
       <div class="views"><span>${esc(t('viewFront'))}</span><span>${esc(t('viewBack'))}</span></div>
       ${legend(hasOff)}
       <p class="hint">${esc(t('mapHint'))}</p>
+      ${state.sessions.length ? `<button class="btn small sharebtn" data-act="share" data-k="state">${I.share.replace('width="20" height="20"', 'width="18" height="18"')}${esc(t('shareMap'))}</button>` : ''}
     </section>
     ${pr.kind === 'first' ? `<button class="btn" data-act="workout">${esc(t('startWorkout'))}</button>` : `
     <section aria-labelledby="h-tgt" style="display:flex;flex-direction:column;gap:8px">
@@ -984,7 +1062,7 @@ function workoutHTML() {
     : draft.live && !pending
       ? `<button class="btn" data-act="finishworkout">${check}${esc(t('finishWorkout'))}</button>`
       : `<button class="btn" data-act="saveworkout">${I.plus.replace('width="28" height="28"', 'width="20" height="20"')}${esc(t('addToWorkout'))}</button><button class="btn ghost slim" data-act="finishworkout">${esc(t('addFinish'))}</button>`;
-  return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('close'))}">${I.x}</button><h1>${esc(draft.live ? t('liveTitle') : draft.id ? t('editWorkout') : t('newWorkout'))}</h1><span></span></div>
+  return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('close'))}">${I.x}</button><h1>${esc(draft.live ? t('liveTitle') : draft.id ? t('editWorkout') : t('newWorkout'))}</h1>${draft.id && draft.original && knownMuscles(draft.original.muscles).length ? `<button class="iconbtn" data-act="share" data-k="session" data-id="${esc(draft.id)}" aria-label="${esc(t('shareSession'))}">${I.share.replace('width="20" height="20"', 'width="22" height="22"')}</button>` : '<span></span>'}</div>
     <div class="scroll"><div class="olist">
       <div class="when">${draft.live
         ? `<span class="since"><i class="ldot"></i>${esc(t('liveSince', { t: fmtTime(draft.original.datetime) }))}</span>`
@@ -1020,7 +1098,7 @@ function commitWorkout(finish) {
   const keepOpen = fresh && !finish && !late;
   upsertSession(keepOpen ? { ...rec, open: true, lastAt: now } : closedCopy(rec));
   closeOverlay();
-  if (!keepOpen) toast(t(fresh && !late ? 'liveDone' : 'saved'));
+  if (!keepOpen) toast(t(fresh && !late ? 'liveDone' : 'saved'), t('shareShort'), () => openShare('session', rec.id));
   else toast(added.length ? t('liveSaved', { x: listText(sessionGroups(added).map(x => low(gName(x.group)))) }) : t('liveUpdated'));
 }
 function finishLive() {
@@ -1096,7 +1174,7 @@ function renderOverlay() {
   const o = $('#overlay');
   if (!ui.overlay) { o.innerHTML = ''; if (!ui.sheet) document.body.classList.remove('locked'); return; }
   const prev = o.querySelector('.scroll'), y = prev ? prev.scrollTop : 0;
-  const html = ui.overlay === 'workout' ? workoutHTML() : ui.overlay === 'exlist' ? exListHTML() : ui.overlay === 'tracked' ? trackedHTML() : ui.overlay === 'onb' ? onbHTML() : ui.overlay === 'install' ? installHTML() : ui.overlay === 'oldlocal' ? oldLocalHTML() : articleHTML(ui.article);
+  const html = ui.overlay === 'workout' ? workoutHTML() : ui.overlay === 'exlist' ? exListHTML() : ui.overlay === 'tracked' ? trackedHTML() : ui.overlay === 'onb' ? onbHTML() : ui.overlay === 'install' ? installHTML() : ui.overlay === 'oldlocal' ? oldLocalHTML() : ui.overlay === 'share' ? shareHTML() : articleHTML(ui.article);
   o.innerHTML = `<div class="overlay" role="dialog" aria-modal="true">${html}</div>`;
   const nx = o.querySelector('.scroll'); if (nx) nx.scrollTop = y;
 }
@@ -1262,6 +1340,19 @@ document.addEventListener('click', e => {
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
     case 'livefinish': finishLive(); break;
     case 'newsx': updateSettings({ news: NEWS }); render(); break;
+    case 'newsshare': updateSettings({ news: NEWS }); render(); openShare('state'); break;
+    case 'share': openShare(d.k, d.id); break;
+    case 'sharefmt': if (ui.share && ui.share.format !== d.v) { ui.share.format = ui.shareFmt = d.v; makeShare(); } break;
+    case 'sharex': closeShare(); break;
+    case 'sharego': {
+      const sh = ui.share; if (!sh || !sh.file) break;
+      // appelé tout de suite (pas d'attente avant) : Safari exige que le partage suive le toucher
+      shareOrSave(sh.file).then(r => {
+        if (r === 'saved') toast(t('shareSaved'));
+        if (r !== 'cancel') trackEvent('partage', { vue: sh.kind === 'session' ? 'seance' : 'carte', format: sh.format });
+      });
+      break;
+    }
     case 'finishworkout': commitWorkout(true); break;
     case 'edit': { const s = state.sessions.find(x => x.id === d.id); if (s) openWorkout(s); break; }
     case 'sheet': openSheet(d.g); break;
@@ -1402,7 +1493,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const qs = e.target.dataset && e.target.dataset.q;
   if (qs && getQ(qs)) { setQ(qs, ''); rerenderQ(qs); focusQ(qs); return; }
-  if (ui.sheet) closeSheet(); else if (ui.overlay && ui.overlay !== 'onb') closeOverlay();
+  if (ui.sheet) closeSheet(); else if (ui.overlay === 'share') closeShare(); else if (ui.overlay && ui.overlay !== 'onb') closeOverlay();
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'nftime') { NF.setTime(e.target.value); toast(t('nfSaved')); }
