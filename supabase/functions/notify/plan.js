@@ -51,6 +51,7 @@ export function parseTime(s) {
 }
 
 // Réglages utiles, avec les valeurs recommandées par défaut
+const COLOURS = /\b(vert(e|s|es)?|rouges?|green|red(der)?)\b/i;
 export function readSettings(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const num = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
@@ -60,6 +61,7 @@ export function readSettings(raw) {
     excluded: Array.isArray(s.excluded) ? s.excluded : [],
     lang: notif.lang === 'fr' || (notif.lang !== 'en' && s.lang === 'fr') ? 'fr' : 'en',
     body: s.body === 'f' ? 'f' : 'm',
+    cb: !!s.cb,                      // mode daltonien : pas de phrase qui parle de vert ou de rouge
     notif: { on: !!notif.on, time: notif.time || 'auto', tz: notif.tz || DEFAULT_TZ, since: notif.since || null },
   };
 }
@@ -145,7 +147,7 @@ export function crossedGroups(st, cfg, now) {
     // instant où le groupe est devenu « à travailler » : quand le k-ième de ses muscles travaillés l'est devenu
     const at = late.map((m) => st[m].last + cfg.targetDays * 24 * H).sort((a, b) => a - b)[k - 1];
     if (now - at > ALERT_FRESH_MS) continue;
-    out.push({ g, at, days: Math.floor(Math.max(...late.map((m) => st[m].days))) });
+    out.push({ g, at, days: Math.floor(Math.min(...late.map((m) => st[m].days))) });
   }
   return out.sort((a, b) => b.days - a.days);
 }
@@ -214,7 +216,7 @@ export function planUser(u, now) {
     if (!list.length) list = nameList(st, ['ready'], lang);
     if (!list.length) return null;
   }
-  const titles = POOLS[lang][phase];
+  const titles = cfg.cb ? POOLS[lang][phase].filter((x) => !COLOURS.test(x)) : POOLS[lang][phase];
   const i = pick(titles, phase, seed, lastPick);
   const vars = { bg, w: Math.floor(J / 7), n: J, list: joinNames(list, lang) };
   return { ...base, kind: 'day', pool: phase, pick: i, title: fill(titles[i], vars), body: fill(BODY[lang][phase], vars), tag: 'musclemap-reminder' };

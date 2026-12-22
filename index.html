@@ -31,10 +31,11 @@
 <script>
   /* Thème appliqué avant l'affichage (évite un flash) */
   (function () {
-    var pref = 'auto';
-    try { pref = (JSON.parse(localStorage.getItem('musclemap.settings.v1')) || {}).theme || 'auto'; } catch (e) {}
+    var pref = 'auto', cb = false;
+    try { var st = JSON.parse(localStorage.getItem('musclemap.settings.v1')) || {}; pref = st.theme || 'auto'; cb = !!st.cb; } catch (e) {}
     var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    if (cb) document.documentElement.setAttribute('data-cb', '');
   })();
 </script>
 </head>

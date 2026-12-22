@@ -3,8 +3,8 @@ import { FAMILIES, GROUPS, MUSCLES, SHORT, GROUP_OF, ALL_MUSCLES, STUDIES, DEFAU
 import { EXERCISES, EQUIP, EX_BY_ID } from './exercises.js';
 import { t, L, setLang, lang, locale } from './i18n.js';
 import { state, load, save, upsertSession, deleteSession, restoreSession, updateSettings, uid, parseData, mergeInto, serialize } from './store.js';
-import { allStates, targets, priority, nextTarget, isTracked, trackedMuscles, sessionGroups, knownMuscles, openSession, closeStale, closedCopy, liveEnds, AUTO_CLOSE } from './logic.js';
-import { bodyPair, groupFigure, PALETTES, heatColor, setBodyKind } from './body.js';
+import { allStates, targets, priority, nextTarget, restRows, dueTomorrow, regularity, sessionEffect, namedByGroup, isTracked, trackedMuscles, sessionGroups, knownMuscles, openSession, closeStale, closedCopy, liveEnds, AUTO_CLOSE } from './logic.js';
+import { bodyPair, groupFigure, palette, heatColor, setBodyKind, plateLabels, miniBase, miniBody } from './body.js';
 import { initSync, syncNow, login, logout, reconnect, connected, available, lastStatus, provider, loginOptions, lastProvider, isLocal, useLocal, migrating, accountsEnabled, deleteAccount, isBeta, setBeta, previousAccount, loginPending, setLastProvider, legacyAsk, legacyHop, legacySkip, legacyResult } from './sync.js';
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
@@ -12,10 +12,10 @@ import * as NF from './notify.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.1.2';
+const VERSION = '3.2.0';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
-const NEWS = '3.1';
+const NEWS = '3.2';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s ? s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1) : s;
@@ -24,6 +24,12 @@ const gName = g => GROUPS[g][lang()];
 const gSci = g => lang() === 'fr' ? GROUPS[g].sciFr : GROUPS[g].sciEn;
 const mName = m => MUSCLES[m] ? L(MUSCLES[m], 'name') : m;
 const mShort = m => SHORT[lang()][m] || mName(m);
+/* Noms courts posés sur le corps (la place est comptée) */
+const PLATE = {
+  fr: { abdos: 'Abdos', ischios: 'Ischios', m: { pec_haut: 'Haut des pecs', pec_mil: 'Milieu pecs', pec_bas: 'Bas des pecs', delt_ant: 'Épaule avant', delt_lat: 'Épaule lat.', delt_post: 'Épaule arr.', coiffe: 'Coiffe', trap_haut: 'Haut trap.', trap_mil: 'Milieu trap.', trap_bas: 'Bas trap.', dorsal: 'Gd dorsal', grand_rond: 'Grand rond', lombaires: 'Lombaires', bic_long: 'Chef long', bic_court: 'Chef court', brachial: 'Brachial', tri_long: 'Chef long', tri_lat: 'Chef lat.', tri_med: 'Chef médial', brachiorad: 'Brachio-rad.', flech: 'Fléchisseurs', ext: 'Extenseurs', abdos: 'Grand droit', obliques: 'Obliques', fess_grand: 'Gd fessier', fess_moy: 'Abduct.', quad_droit: 'Droit fém.', quad_ext: 'Vaste ext.', quad_int: 'Vaste int.', ischio_bf: 'Biceps fém.', ischio_st: 'Semi-tend.', adduc: 'Adducteurs', gastro: 'Gastroc.', soleaire: 'Soléaire' } },
+  en: { m: { pec_haut: 'Upper chest', pec_mil: 'Mid chest', pec_bas: 'Lower chest', delt_ant: 'Front delt', delt_lat: 'Side delt', delt_post: 'Rear delt', coiffe: 'Rotator cuff', trap_haut: 'Upper trap', trap_mil: 'Mid trap', trap_bas: 'Lower trap', dorsal: 'Lats', grand_rond: 'Teres major', lombaires: 'Lower back', bic_long: 'Long head', bic_court: 'Short head', brachial: 'Brachialis', tri_long: 'Long head', tri_lat: 'Lateral head', tri_med: 'Medial head', brachiorad: 'Brachiorad.', flech: 'Flexors', ext: 'Extensors', abdos: 'Six-pack', obliques: 'Obliques', fess_grand: 'Glute max', fess_moy: 'Abduct.', quad_droit: 'Rectus fem.', quad_ext: 'Outer quad', quad_int: 'Teardrop', ischio_bf: 'Outer ham', ischio_st: 'Inner ham', adduc: 'Adductors', gastro: 'Gastrocs', soleaire: 'Soleus' } },
+};
+const plateName = (g, ms) => namedByGroup(g, ms) || ms.length > 1 ? PLATE[lang()][g] || gName(g) : PLATE[lang()].m[ms[0]] || mName(ms[0]);
 const fName = f => FAMILIES.find(x => x.id === f)[lang()];
 
 /* ---------- icônes ---------- */
@@ -74,7 +80,7 @@ function rel(st, ts) {
   const dd = dayDiff(ts);
   if (dd <= 0) return st.hours < 1 ? t('minutesAgo', { n: Math.max(1, Math.round(st.hours * 60)) }) : t('hoursAgo', { n: Math.floor(st.hours) });
   if (dd === 1) return t('yesterday');
-  return t('daysAgo', { n: dd });
+  return t('daysAgo', { n: Math.max(1, Math.floor(st.days)) });      // jours écoulés, comme sur la carte et dans « Jours de repos »
 }
 
 /* ---------- thème ---------- */
@@ -88,8 +94,11 @@ function applyTheme() {
   document.documentElement.dataset.theme = th;
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = th === 'dark' ? '#0e0f11' : '#f3f1ed';
+  document.documentElement.toggleAttribute('data-cb', !!state.settings.cb);
 }
-const pal = () => PALETTES[themeName()];
+const pal = () => palette(themeName(), state.settings.cb);
+/* Textes qui citent le vert ou le rouge : variante sans couleur en mode daltonien (clé + « Cb ») */
+const tc = (k, v) => t(state.settings.cb ? k + 'Cb' : k, v);
 
 /* ---------- état de l'interface ---------- */
 const ui = { tab: 'map', overlay: null, sheet: null, search: '', qMap: '', unlocked: false };
@@ -118,9 +127,11 @@ function renderTabs() {
 }
 
 /* ---------- pastille de synchro ---------- */
+/* En-tête de la carte (v3.2) : la pastille n'apparaît que s'il y a quelque chose à savoir (hors ligne, à reconnecter…) ;
+   l'heure de synchro reste dans Réglages. Sans compte : l'icône seule. */
 function syncPill() {
-  if (!available()) return '';
   const s = lastStatus;
+  if (!available() || (connected() && (s.state === 'ok' || s.state === 'syncing'))) return '<span id="syncpill" hidden></span>';
   let cls = '', icon = I.cloud, txt;
   if (!connected()) { icon = I.cloudOff; cls = 'warn'; txt = t('syncLocal'); }
   else if (s.state === 'ok') { cls = 'ok'; txt = t('syncOk', { t: fmtTime(s.at) }); }
@@ -130,7 +141,7 @@ function syncPill() {
   else if (s.state === 'reauth') { icon = I.sync; cls = 'warn'; txt = t('syncReauth'); }
   else { icon = I.cloudOff; cls = 'warn'; txt = t('syncLocal'); }
   const long = s.state === 'reauth' || s.state === 'ok' || s.state === 'offline' || s.state === 'error' ? syncLine() : txt;
-  return `<button class="pill ${cls}" id="syncpill" data-act="${s.state === 'reauth' ? 'reconnect' : connected() ? 'syncnow' : 'login'}" aria-label="${esc(long)}" title="${esc(long)}">${icon}<span>${esc(txt)}</span></button>`;
+  return `<button class="pill ${cls}" id="syncpill" data-act="${s.state === 'reauth' ? 'reconnect' : connected() ? 'syncnow' : 'login'}" aria-label="${esc(long)}" title="${esc(long)}">${icon}${connected() ? `<span>${esc(txt)}</span>` : ''}</button>`;
 }
 function updateSyncUI() {
   const p = $('#syncpill'); if (p) p.outerHTML = syncPill();
@@ -267,17 +278,23 @@ function legacyCard() {
 }
 
 /* ---------- carte « Nouveautés » ----------
-   v3.1 : partage d'une image. Qui n'a jamais fermé la carte de la 3.0 voit aussi le choix de la silhouette. */
+   v3.2 : trois vraies nouveautés (jours de repos, régularité, partage en fin de séance), puis les améliorations en une ligne.
+   Qui n'a pas vu la carte de la 3.0 y lit aussi que la silhouette se choisit. */
 function newsCard() {
   if (!state.settings.onboarded || state.settings.news === NEWS) return '';
-  const missed30 = state.settings.news !== '3.0';
-  const item = (k, extra = '') => `<li><b>${esc(t('news' + k + 'Title'))}</b><span>${esc(t('news' + k + 'Text'))}</span>${extra}</li>`;
-  const items = item('31') + (missed30 ? item('1', bodySeg(state.settings.body, 'c2')) : '');
-  return `<section class="card newscard" aria-labelledby="news-h">
-    <div class="nhead"><div class="tmain"><small>${esc(t('newsEyebrow'))}</small><b id="news-h">${esc(t('newsTitle', { v: NEWS }))}</b></div>
+  const seen30 = ['3.0', '3.1'].includes(state.settings.news), p = pal();
+  const pict = {
+    a: '<svg viewBox="0 0 52 52" aria-hidden="true"><g class="nb"><rect x="6" y="9" width="40" height="7" rx="1.5"/><rect x="6" y="22.5" width="31" height="7" rx="1.5"/></g><rect class="ng" x="6" y="36" width="11" height="7" rx="1.5"/><path class="nl" d="M24 4v44"/></svg>',
+    b: '<svg viewBox="0 0 52 52" aria-hidden="true">' + [[1, 1, 2, 1], [1, 0, 1, 1], [0, 0, 1, 0], [2, 1, 1, 2]].map((r, y) => r.map((v, x) => `<rect class="n${v}" x="${5 + x * 11}" y="${5 + y * 11}" width="9" height="9" rx="1.5"/>`).join('')).join('') + '</svg>',
+    c: miniBase(p) + miniBody(['pec_haut', 'pec_mil', 'pec_bas', 'delt_ant', 'delt_lat', 'delt_post', 'tri_long', 'tri_lat', 'tri_med', 'abdos', 'obliques'], heatColor(p, 1)),
+  };
+  const item = k => `<li><span class="npic">${pict[k]}</span><span class="ntxt"><b>${esc(t('n32' + k + 'Title'))}</b><span>${esc(k === 'c' ? tc('n32cText') : t('n32' + k + 'Text'))}</span></span></li>`;
+  return `<section class="card newscard n32" aria-labelledby="news-h">
+    <div class="nhead"><b id="news-h">${esc(t('newsTitle', { v: NEWS }))}</b>
       <button class="iconbtn" data-act="newsx" aria-label="${esc(t('close'))}">${I.x.replace('width="22" height="22"', 'width="20" height="20"')}</button></div>
-    <ul class="nlist">${items}</ul>
-    <div class="ibtns">${state.sessions.length ? `<button class="btn small acc" data-act="newsshare">${esc(t('newsShare'))}</button>` : ''}<button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
+    <ul class="nfeat">${item('a')}${item('b')}${item('c')}</ul>
+    <p class="nmore"><b>${esc(t('n32more'))}</b> ${esc(t('n32list'))}${seen30 ? '' : ' ' + esc(t('n32body'))}</p>
+    <button class="btn plain" data-act="newsx">${esc(t('newsOk'))}</button>
   </section>`;
 }
 
@@ -286,7 +303,7 @@ function newsCard() {
    L'image est préparée dès l'ouverture : Safari n'accepte le menu de partage que juste après un toucher. */
 function shareSpec(kind, id, format, bg) {
   setBodyKind(state.settings.body);
-  const p = PALETTES[bg] || PALETTES.dark, green = heatColor(p, 1);
+  const p = palette(bg === 'light' ? 'light' : 'dark', state.settings.cb), green = heatColor(p, 1);
   const base = { format, bg, lang: locale(), views: [t('viewFront'), t('viewBack')], foot: ['musclem.app', t('imgFoot')] };
   if (kind === 'session') {
     const s = state.sessions.find(x => x.id === id);
@@ -304,14 +321,15 @@ function shareSpec(kind, id, format, bg) {
   const parts = [];
   if (ready) parts.push(t(ready === 1 ? 'imgReady1' : 'imgReady', { n: ready }));
   parts.push(tgt ? t(tgt === 1 ? 'imgTarget1' : 'imgTarget', { n: tgt }) : t('imgNoTarget'));
-  const legend = [{ color: green, label: t('stRecover') }, { color: p.steel, label: t('stReady') }, { color: p.target, label: t('stTarget') }];
+  const legend = p.cb ? [{ color: green, label: t('stRecover') }, { out: p.out, label: t('stReady') }, { hatch: [p.hatch, p.hatch2], label: t('stTarget') }]
+    : [{ color: green, label: t('stRecover') }, { color: p.steel, label: t('stReady') }, { color: p.target, label: t('stTarget') }];
   return { ...base, eyebrow: fmtLong(Date.now()), state: { n, of: tracked.length, color: green, label: t(n === 1 ? 'imgRec1' : 'imgRec'), sub: parts.join(' · ') },
     svg: bodyPair(mapFill(states, p), p), legend };
 }
 function openShare(kind, id) {
   if (kind === 'session' && !state.sessions.some(x => x.id === id)) return;
   if (ui.sheet) closeSheet();
-  ui.share = { kind, id: id || null, format: ui.shareFmt || 'story', bg: ui.shareBg || themeName(), back: ui.overlay === 'workout' && draft ? 'workout' : null, tok: 0 };
+  ui.share = { kind, id: id || null, format: ui.shareFmt || 'story', bg: ui.shareBg || themeName(), back: ui.overlay === 'workout' && draft ? 'workout' : ui.overlay === 'done' ? 'done' : null, tok: 0 };
   ui.overlay = 'share'; document.body.classList.add('locked');
   makeShare();
 }
@@ -338,6 +356,7 @@ function closeShare() {
   if (sh && sh.url) URL.revokeObjectURL(sh.url);
   ui.share = null;
   if (sh && sh.back === 'workout' && draft) { ui.overlay = 'workout'; renderOverlay(); }
+  else if (sh && sh.back === 'done' && ui.done) { ui.done.still = true; ui.overlay = 'done'; renderOverlay(); }
   else closeOverlay();
 }
 function shareHTML() {
@@ -436,13 +455,35 @@ function listText(labels, more) {
   const xs = more ? [...labels, t(more > 1 ? 'listMorePl' : 'listMore', { n: more })] : labels;
   return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + t('listAnd') + xs[xs.length - 1];
 }
-function targetLabel(it) {
-  return it.whole ? gName(it.group) : it.muscles.map(mName).join(', ');
+/* Corps pleine largeur avec les noms posés dessus (« planche ») */
+const plateInk = () => { const c = state.settings.cb, d = themeName() === 'dark'; return { ink: d ? '#f1eee8' : '#17191c', line: d ? '#c9ccd1' : '#3c4148', halo: d ? '#0e0f11' : '#f3f1ed', num: c ? (d ? '#ffcc4d' : '#9a5200') : d ? '#ef6153' : '#bb2318' }; };
+function plateBody(fill, items, act, label, extra = {}) {
+  const c = plateInk(), p = { ...pal(), gap: c.halo };
+  return `<div class="plate-body" data-bodyact="${act}">${bodyPair(fill(p), p, { interactive: true, label, over: plateLabels(items, c), ...extra })}</div>`;
 }
+const daysTxt = (never, days) => never ? t('neverShort') : t('daysAgo', { n: Math.floor(days) });
+
+/* Jours de repos (v3.2) : une barre par groupe musculaire suivi ; au-delà du trait (seuil réglé), il est à travailler */
+function restSection(states) {
+  const T = state.settings.targetDays, max = T * 3, rows = restRows(states);
+  const due = dueTomorrow(states).map(g => low(gName(g)));
+  const lab = { target: t('stTarget'), ready: t('stReady'), recover: t('stRecover') };
+  const html = rows.map(r => {
+    const name = r.partial && !namedByGroup(r.group, r.muscles) ? cap(r.muscles.map(mName).join(', ')) : gName(r.group);
+    const older = r.older.slice(0, 2).map(m => t('restOlder', { m: cap(mShort(m)), d: daysTxt(states[m].never, states[m].days) })).join(', ');
+    const d = daysTxt(r.never, r.days), w = r.never ? 100 : Math.max(2.5, Math.min(100, r.days / max * 100));
+    return `<button class="rrow ${r.state}" data-act="sheet" data-g="${r.group}" aria-label="${esc(t('restAria', { g: name, d, s: lab[r.state] }) + (older ? '. ' + older : ''))}"><span class="rname"><b>${esc(name)}</b>${older ? `<small>${esc(older)}</small>` : ''}</span><span class="rbar"><i style="width:${w.toFixed(1)}%"></i></span><span class="rdays${r.never ? ' word' : ''}">${esc(d)}</span></button>`;
+  }).join('');
+  return `<section class="rest" aria-labelledby="h-rest"><h2 class="h2x" id="h-rest">${esc(t('restTitle'))}</h2>
+    <p class="note">${esc(due.length ? t('restTomorrow', { x: listText(due) }) : t('restNote', { d: T }))}</p>
+    <div class="rlist"><span class="rline" aria-hidden="true"><i>${esc(t('restLine', { d: T }))}</i></span>${html}</div></section>`;
+}
+
 function viewMap() {
-  if (ui.qMap.trim()) return `<div class="screen">
-    <header class="hdr"><div class="wordmark">MUSCLE<span>MAP</span></div>${syncPill()}</header>
-    ${searchBox('map', ui.qMap)}${browseResults(ui.qMap)}</div>`;
+  const canShare = state.sessions.length > 0;
+  const hdr = `<header class="hdr"><div class="wordmark">MUSCLE<span>MAP</span></div><div class="hacts">${syncPill()}${canShare ? `<button class="iconbtn" data-act="share" data-k="state" aria-label="${esc(t('shareMap'))}">${I.share.replace('width="20" height="20"', 'width="22" height="22"')}</button>` : ''}</div></header>`;
+  // en recherche, la barre passe en haut et les résultats remplacent la carte
+  if (ui.qMap.trim()) return `<div class="screen">${hdr}${searchBox('map', ui.qMap)}${browseResults(ui.qMap)}</div>`;
   const states = allStates();
   const list = targets(states);
   const pr = priority(list, (g, m) => low(g ? gName(g) : mName(m)));
@@ -456,50 +497,28 @@ function viewMap() {
     title = t('allGood');
     const nx = nextTarget(states);
     sub = nx ? t('allGoodSub', { x: low(gName(GROUP_OF[nx.m])), n: Math.max(1, Math.ceil(nx.left)) }) : t('allGoodSubNone');
-  } else title = t('priority', { x: listText(pr.labels, pr.more) });
+  } else { title = t('priority', { x: listText(pr.labels) }); sub = t(list.length === 1 ? 'subTarget1' : 'subTarget', { n: list.length, last: lastTxt }); }
 
-  const nMusclesTarget = list.reduce((a, it) => a + it.muscles.length, 0);
-  const hasOff = state.settings.excluded.length > 0;
-  // liste complète, toujours affichée (une ligne par groupe musculaire, 13 au plus)
-
-  const rows = list.map(it => {
-    const d = it.never ? `<b>—</b><small>${esc(t('never'))}</small>` : `<b>${Math.floor(it.days)}</b><small>${esc(Math.floor(it.days) === 1 ? t('day') : t('days'))}</small>`;
-    const subTxt = it.whole ? trackedMuscles(it.group).map(mName).join(' · ') : t('partialDone', { g: gName(it.group) });
-    return `<button class="trow" data-act="sheet" data-g="${it.group}"><span class="tdays">${d}</span><span class="tmain"><b>${esc(cap(targetLabel(it)))}</b><span>${esc(subTxt)}</span></span>${I.chev}</button>`;
-  }).join('');
-
-  return `<div class="screen">
-    <header class="hdr"><div class="wordmark">MUSCLE<span>MAP</span></div>${syncPill()}</header>
-    ${searchBox('map', '')}
-    <div style="padding:0 4px">
-      <div class="eyebrow">${esc(fmtLong(Date.now()))} · ${esc(lastTxt)}</div>
-      <h1 class="h1" style="margin-top:4px">${esc(title)}</h1>
-      ${sub ? `<p class="note" style="padding:6px 0 0">${esc(sub)}</p>` : ''}
-    </div>
+  const labels = pr.kind === 'first' ? [] : list.map(it => ({ group: it.group, muscles: it.muscles, label: plateName(it.group, it.muscles), days: daysTxt(it.never, it.days) }));
+  return `<div class="screen mapscreen">
+    ${hdr}
+    <div class="mtitle"><h1 class="h1">${esc(title)}</h1><p class="note">${esc(sub)}</p></div>
     ${openSession() ? liveCard() : legacyCard() || oldLocalCard() || newsCard() || notifCard() || reminderCard()}
-    <section class="card mapcard" aria-label="${esc(t('mapLabel'))}">
-      <div data-bodyact="sheet">${bodyPair(mapFill(states, pal()), pal(), { interactive: true, label: t('mapLabel') })}</div>
-      <div class="views"><span>${esc(t('viewFront'))}</span><span>${esc(t('viewBack'))}</span></div>
-      ${legend(hasOff)}
-      <p class="hint">${esc(t('mapHint'))}</p>
-      ${state.sessions.length ? `<button class="btn small sharebtn" data-act="share" data-k="state">${I.share.replace('width="20" height="20"', 'width="18" height="18"')}${esc(t('shareMap'))}</button>` : ''}
+    <section class="mapplate" aria-label="${esc(t('mapLabel'))}">
+      ${plateBody(p => mapFill(states, p), labels, 'sheet', t('mapLabel'))}
+      ${legend(state.settings.excluded.length > 0)}
+      ${state.sessions.length < 3 ? `<p class="hint">${esc(t('mapHint'))}</p>` : ''}
     </section>
-    ${pr.kind === 'first' ? `<button class="btn" data-act="workout">${esc(t('startWorkout'))}</button>` : `
-    <section aria-labelledby="h-tgt" style="display:flex;flex-direction:column;gap:8px">
-      <div class="sect-row"><h2 class="h2" id="h-tgt">${esc(t('toTarget'))}</h2><span class="note" style="padding:0">${esc(nMusclesTarget === 1 ? t('toTargetMeta1', { d: state.settings.targetDays }) : t('toTargetMeta', { n: nMusclesTarget, d: state.settings.targetDays }))}</span></div>
-      ${list.length ? `<div class="tlist">${rows}</div>` : `<div class="empty">${esc(t('nothingToTarget', { d: state.settings.targetDays }))}</div>`}
-    </section>`}
+    ${searchBox('map', '')}
+    ${pr.kind === 'first' ? `<button class="btn" data-act="workout">${esc(t('startWorkout'))}</button>` : restSection(states)}
   </div>`;
 }
 
 /* ---------- historique ---------- */
+const HIST_STEP = 30;
 function viewHistory() {
-  const now = Date.now();
-  const states = allStates(now);
-  const recent = state.sessions.filter(s => { const ts = new Date(s.datetime).getTime(); return ts >= now - 7 * DAY && ts <= now + DAY; });
-  const groupsTracked = Object.keys(GROUPS).filter(g => trackedMuscles(g).length);
-  const groups7 = new Set(); recent.forEach(s => s.muscles.forEach(m => { const g = GROUP_OF[m]; if (g && groupsTracked.includes(g)) groups7.add(g); }));
-  const nTarget = ALL_MUSCLES.filter(m => states[m].state === 'target').length;
+  const now = Date.now(), p = pal(), green = heatColor(p, 1);
+  const n7 = state.sessions.filter(s => { const ts = new Date(s.datetime).getTime(); return ts >= now - 7 * DAY && ts <= now + DAY; }).length;
 
   const ws = startOfWeek(now);
   const days = [...Array(7)].map((_, i) => { const d = new Date(ws); d.setDate(d.getDate() + i); return d; });
@@ -508,30 +527,45 @@ function viewHistory() {
     + days.map(d => { const k = d.getTime(), today = k === startOfDay(now).getTime(); return `<span class="d${sessDays.has(k) ? ' on' : ''}${today ? ' today' : ''}${k > now ? ' future' : ''}">${d.getDate()}</span>`; }).join('');
 
   const sorted = [...state.sessions].sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+  const max = ui.histN || HIST_STEP, shown = sorted.slice(0, max), open = openSession();
   let html = '', lastWeek = null;
-  for (const s of sorted) {
+  for (const s of shown) {
     const w = startOfWeek(s.datetime).getTime();
     if (w !== lastWeek) {
       lastWeek = w;
-      const lab = w === ws.getTime() ? t('thisWeek') : w === ws.getTime() - 7 * DAY ? t('lastWeek') : t('weekOf', { d: fmtShort(w).toLocaleUpperCase(locale()) });
-      html += `<div class="sect" style="padding-top:8px">${esc(lab)}</div>`;
+      const lab = w === ws.getTime() ? t('thisWeek') : w === startOfWeek(ws.getTime() - 3 * DAY).getTime() ? t('lastWeek') : t('weekOf', { d: fmtShort(w) });
+      html += `<h2 class="sect">${esc(lab)}</h2>`;
     }
-    const ms = knownMuscles(s.muscles);
-    const sg = sessionGroups(ms);
-    const tags = groupTags(s.muscles), live = s === openSession();
-    html += `<button class="scard" data-act="edit" data-id="${esc(s.id)}" aria-label="${esc(t(live ? 'continueWorkout' : 'options', { d: fmtLong(s.datetime) }))}"><h3>${esc(fmtLong(s.datetime))}${live ? `<span class="livetag"><i class="ldot"></i>${esc(t('liveTag'))}</span>` : ''}</h3><div class="meta">${esc(t('sessionMeta', { t: fmtTime(s.datetime), m: ms.length, g: sg.length }))}</div><div class="stags">${tags}</div></button>`;
+    const ms = knownMuscles(s.muscles), live = s === open;
+    const names = listText(sessionGroups(ms).map((x, i) => i ? low(gName(x.group)) : gName(x.group)));
+    html += `<button class="sesrow" data-act="edit" data-id="${esc(s.id)}" aria-label="${esc(t(live ? 'continueWorkout' : 'options', { d: fmtLong(s.datetime) }))}">${miniBody(ms, green)}<span class="tmain"><b>${esc(fmtLong(s.datetime))}${live ? `<span class="livetag"><i class="ldot"></i>${esc(t('liveTag'))}</span>` : ''}</b><span>${esc(names)}</span></span><span class="sest">${esc(fmtTime(s.datetime))}</span></button>`;
   }
+  if (sorted.length > max) html += `<button class="btn small" style="align-self:center;margin-top:8px" data-act="histmore">${esc(t('histMore'))}</button>`;
 
   return `<div class="screen">
-    <header class="hdr" style="align-items:flex-end"><h1 class="h1 big">${esc(t('history'))}</h1><span class="note" style="padding:0">${esc(state.sessions.length === 1 ? t('sessionsSince1') : t('sessionsSince', { n: state.sessions.length }))}</span></header>
-    <div class="tiles">
-      <div class="tile"><b>${recent.length}</b><span>${esc(t('tileSessions'))}</span></div>
-      <div class="tile"><b>${groups7.size}<small>/${groupsTracked.length}</small></b><span>${esc(t('tileGroups'))}</span></div>
-      <div class="tile tgt"><b>${nTarget}</b><span>${esc(t('tileTarget'))}</span></div>
-    </div>
-    <button class="card weekcard" data-act="cal" aria-label="${esc(t('calOpen'))}"><div class="wkhead"><span>${esc(new Date(now).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).toLocaleUpperCase(locale()))}</span><span>${esc(t('week', { n: isoWeek(new Date(now)) }))}${I.chev}</span></div><div class="wk">${wk}</div></button>
-    <div style="display:flex;flex-direction:column;gap:8px">${html || `<div class="empty">${esc(t('noSessions'))}</div>`}</div>
+    <header class="hdr" style="align-items:flex-end"><h1 class="h1 big">${esc(t('history'))}</h1><span class="note" style="padding:0">${esc(n7 === 0 ? t('sess7none') : n7 === 1 ? t('sess7one') : t('sess7', { n: n7 }))}</span></header>
+    <button class="weekcard" data-act="cal" aria-label="${esc(t('calOpen'))}"><div class="wkhead"><span>${esc(cap(new Date(now).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })))}</span><span>${esc(t('week', { n: isoWeek(new Date(now)) }))}${I.chev}</span></div><div class="wk">${wk}</div></button>
+    ${state.sessions.length ? regSection(ws) : ''}
+    ${miniBase(p)}
+    <div class="seslist">${html || `<div class="empty">${esc(t('noSessions'))}</div>`}</div>
   </div>`;
+}
+/* Régularité (v3.2) : séances par groupe musculaire et par semaine, sur 6 semaines. Le titre nomme le groupe le plus
+   délaissé, à partir de 3 semaines d'historique. */
+function regSection(ws) {
+  const N = 6, weeks = [...Array(N)].map((_, i) => { const d = new Date(ws); d.setDate(d.getDate() - 7 * (N - 1 - i)); return d.getTime(); });
+  const { rows, since } = regularity(weeks), k = N - since;
+  const sum = r => r.counts.reduce((a, b) => a + b, 0), last = r => r.counts.reduce((a, v, i) => v ? i : a, -1);
+  let title = t('regTitle');
+  if (k >= 3 && rows.length) {
+    const low1 = [...rows].sort((a, b) => sum(a) - sum(b) || last(a) - last(b))[0], n = sum(low1), g = gName(low1.group);
+    title = n >= k ? t('regGood') : t(n === 0 ? 'regNone' : n === 1 ? 'regOne' : 'regFew', { g, n, k });
+  }
+  const short = w => new Date(w).toLocaleDateString(locale(), { day: 'numeric', month: 'numeric' });
+  const head = weeks.map(w => `<th scope="col"><span class="sr">${esc(t('regWeek', { d: fmtShort(w) }))}</span><span aria-hidden="true">${esc(short(w))}</span></th>`).join('');
+  const body = rows.map(r => `<tr><th scope="row">${esc(gName(r.group))}</th>${r.counts.map((v, i) => `<td class="${i < since ? 'pre' : v ? v > 1 ? 'c2' : 'c1' : 'c0'}">${v || (i < since ? '' : '<span class="sr">0</span>')}</td>`).join('')}</tr>`).join('');
+  return `<section class="reg" aria-labelledby="h-reg"><h2 class="h2x" id="h-reg">${esc(title)}</h2><p class="note">${esc(t('regSub'))}</p>
+    <table><thead><tr><td></td>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
 }
 
 /* Vue mensuelle (toucher le calendrier de la semaine) : du mois en cours jusqu'au mois de la toute première séance */
@@ -573,7 +607,7 @@ function renderCalSheet() {
     } else cells += `<span class="${cls}">${dd}</span>`;
   }
   for (let i = lead + nDays; i < 42; i++) cells += '<span class="d blank"></span>';
-  const title = first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).toLocaleUpperCase(locale());
+  const title = cap(first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }));
   const count = nSess === 0 ? t('calNone') : nSess === 1 ? t('calCount1') : t('calCount', { n: nSess });
   $('#sheet').innerHTML = `<div class="sheet-wrap"><div class="sheet-bg" data-act="closesheet"></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab"></div>
@@ -888,6 +922,13 @@ const bodySeg = (cur, cls) => seg('body', cur === 'f' ? 'f' : 'm', [{ v: 'm', ht
 function seg(name, cur, opts, cls = 'c3') {
   return `<div class="seg ${cls}" role="radiogroup">${opts.map(o => `<button role="radio" aria-checked="${o.v === cur}" data-act="${name}" data-v="${o.v}">${o.html}</button>`).join('')}</div>`;
 }
+/* Mode daltonien (v3.2) : interrupteur (Réglages, étape 3 de l'accueil), aperçu et légende */
+const cbRow = () => `<button class="cbrow" role="switch" aria-checked="${!!state.settings.cb}" data-act="cb"><span class="tmain"><b>${esc(t('cbSec'))}</b><span>${esc(t('cbNote'))}</span></span><span class="switch" aria-hidden="true" aria-checked="${!!state.settings.cb}"><i></i></span></button>`;
+const cbDemo = p => m => ({ pectoraux: 1, triceps: 1, dos: 1, trapezes: 1, biceps: 2, quadriceps: 2, fessiers: 2 }[GROUP_OF[m]] === 1 && m !== 'lombaires' ? heatColor(p, .8) : ['biceps', 'quadriceps', 'fessiers'].includes(GROUP_OF[m]) ? p.steel : p.target);
+function cbLegend() {
+  const cb = state.settings.cb, it = (c, a, b) => `<span><i class="sw ${c}"></i><span><b>${esc(t(a))}</b>${esc(t(b))}</span></span>`;
+  return `<div class="cbleg">${it('tgt', 'stTarget', cb ? 'cbHatch' : 'colRed')}${it('rec', 'stRecover', cb ? 'cbSolid' : 'colGreen')}${it('ready', 'stReady', cb ? 'cbOut' : 'colGrey')}</div>`;
+}
 const LIMITS = { recSmall: [12, 96, 12], recBig: [24, 144, 12], targetDays: [2, 14, 1] };
 function canStep(k, d) {
   const s = state.settings, [lo, hi, st] = LIMITS[k], v = s[k] + d * st;
@@ -928,6 +969,9 @@ function viewSettings() {
     <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('bodySec'))}</h2>
       ${bodySeg(s.body, 'c2')}
       <p class="note">${esc(t('bodyNote'))}</p></section>
+
+    <section class="cbsec"><h2 class="sr">${esc(t('cbSec'))}</h2>${cbRow()}
+      <div class="cbprev">${bodyPair(cbDemo(pal()), pal())}${cbLegend()}</div></section>
 
     <section style="display:flex;flex-direction:column;gap:8px"><h2 class="sect">${esc(t('recovery'))}</h2>
       <div class="group">
@@ -1018,7 +1062,7 @@ function wGroup(g, states) {
   else {
     const late = tm.filter(m => states[m].state === 'target');
     if (late.length) {
-      const d = late.some(m => states[m].never) ? t('neverShort') : t('daysAgo', { n: Math.floor(Math.max(...late.map(m => states[m].days))) });
+      const d = daysTxt(late.every(m => states[m].never), Math.min(...late.map(m => states[m].days)));
       const what = late.length === tm.length ? low(t('toTarget')) : late.map(m => low(mName(m))).join(', ') + ' ' + low(t('toTarget'));
       meta = `${esc(t('groupNone', { n: ms.length }))} · <span class="amb">${esc(what)} · ${esc(d)}</span>`;
     } else meta = esc(t('groupNone', { n: ms.length }));
@@ -1041,9 +1085,7 @@ function wGroup(g, states) {
 }
 function workoutHTML() {
   const states = allStates(), p = pal();
-  const nm = draft.sel.size, ng = new Set([...draft.sel].map(m => GROUP_OF[m])).size;
   const byGroup = state.settings.entry !== 'muscles';
-  const count = nm ? `<b>${esc(nm === 1 ? t('counter1m') : t('counterM', { n: nm }))}</b> · ${esc(ng === 1 ? t('counter1g') : t('counterG', { n: ng }))}` : esc(t(byGroup ? 'counterNoneG' : 'counterNone'));
   const nTargetGroups = Object.keys(GROUPS).filter(g => trackedMuscles(g).some(m => states[m].state === 'target')).length;
   const chip = (v, label, extra = '') => `<button class="chip${extra}" data-act="filter" data-v="${v}" aria-pressed="${draft.filter === v}">${esc(label)}</button>`;
   const chips = chip('all', t('filterAll')) + (nTargetGroups ? chip('target', t('filterTarget', { n: nTargetGroups }), ' tgt') : '') + FAMILIES.map(f => chip(f.id, fName(f.id))).join('');
@@ -1055,31 +1097,38 @@ function workoutHTML() {
     if (!gs.length) continue;
     groupsHtml += `<div class="sect" style="padding:6px 4px 0">${esc(fName(f.id))}</div>` + gs.map(g => wGroup(g, states)).join('');
   }
-  // séance en cours : les muscles déjà validés sont en vert, ceux qui restent à valider en rouge
-  const fill = m => draft.sel.has(m) ? (draft.live && draft.base.has(m) ? heatColor(p, 1) : p.sel) : isTracked(m) ? p.dim : p.off;
-  const pending = draftPending();
-  const fresh = !draft.id || draft.live;
+  // séance en cours : les muscles déjà validés sont en vert, ceux qui restent à valider en rouge (mode daltonien : bleu et blanc)
+  const isDone = m => draft.live && draft.base.has(m);
+  const fill = q => m => draft.sel.has(m) ? (isDone(m) ? heatColor(q, 1) : q.sel) : isTracked(m) ? q.dim : q.off;
+  // noms des groupes musculaires cochés, sur le corps (✓ = nouveau)
+  const labels = Object.keys(GROUPS).map(g => { const ms = GROUPS[g].muscles.filter(m => draft.sel.has(m)); return ms.length && { group: g, muscles: ms, label: (ms.some(m => !isDone(m)) ? '✓ ' : '') + plateName(g, ms), days: '' }; }).filter(Boolean);
+  const pending = draftPending(), fresh = !draft.id || draft.live;
   const check = I.check.replace('width="14" height="14"', 'width="20" height="20"');
-  const foot = !fresh
-    ? `<button class="btn" data-act="saveworkout">${check}${esc(t('saveEdit'))}</button>`
-    : draft.live && !pending
-      ? `<button class="btn" data-act="finishworkout">${check}${esc(t('finishWorkout'))}</button>`
-      : `<button class="btn" data-act="saveworkout">${I.plus.replace('width="28" height="28"', 'width="20" height="20"')}${esc(t('addToWorkout'))}</button><button class="btn ghost slim" data-act="finishworkout">${esc(t('addFinish'))}</button>`;
+  // Bas d'écran : rien à valider → une consigne ; sinon ce qui est coché et les boutons
+  const news = [...draft.sel].filter(m => !isDone(m)), cnt = news.length ? news : [...draft.sel];
+  const nm = cnt.length, ng = new Set(cnt.map(m => GROUP_OF[m])).size;
+  const line = `<div class="fline"><b aria-live="polite">${esc(t('footPick', { g: ng === 1 ? t('counter1g') : t('counterG', { n: ng }), m: nm === 1 ? t('counter1m') : t('counterM', { n: nm }) }))}</b><button class="flink" data-act="uncheck">${esc(t('hintDrop'))}</button></div>`;
+  let foot;
+  if (!fresh) foot = `${nm && pending ? line : ''}<button class="btn" data-act="saveworkout"${nm ? '' : ' disabled'}>${check}${esc(t('saveEdit'))}</button>`;
+  else if (draft.live && !pending) foot = `<button class="btn" data-act="finishworkout">${check}${esc(t('finishWorkout'))}</button>`;
+  else if (!nm) foot = `<p class="fhint">${esc(t(byGroup ? 'counterNoneG' : 'counterNone'))}</p><p class="note autonote">${esc(t('autoNote'))}</p>`;
+  else foot = `${line}<div class="fbtns"><button class="btn" data-act="saveworkout">${esc(t('addToWorkout'))}</button><button class="btn side" data-act="finishworkout">${esc(t('addFinish'))}</button></div>`;
+  const cbl = p.cb && nm ? `<div class="legend"><span><i class="sw picked"></i>${esc(t('pickedNew'))}</span>${draft.live ? `<span><i class="sw rec"></i>${esc(t('pickedDone'))}</span>` : ''}</div>` : '';
   return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('close'))}">${I.x}</button><h1>${esc(draft.live ? t('liveTitle') : draft.id ? t('editWorkout') : t('newWorkout'))}</h1>${draft.id && draft.original && knownMuscles(draft.original.muscles).length ? `<button class="iconbtn" data-act="share" data-k="session" data-id="${esc(draft.id)}" aria-label="${esc(t('shareSession'))}">${I.share.replace('width="20" height="20"', 'width="22" height="22"')}</button>` : '<span></span>'}</div>
     <div class="scroll"><div class="olist">
       <div class="when">${draft.live
-        ? `<span class="since"><i class="ldot"></i>${esc(t('liveSince', { t: fmtTime(draft.original.datetime) }))}</span>`
-        : `<label>${I.cal}<span class="sr">${esc(t('when'))}</span><input type="datetime-local" id="dt" value="${esc(draft.datetime)}"></label>`}</div>
+        ? `<span class="wtxt">${esc(t('sinceAt', { t: fmtTime(draft.original.datetime) }))}</span>`
+        : `<label class="wtxt"><span class="sr">${esc(t('when'))}</span><span id="dttxt" aria-hidden="true">${esc(whenTxt(draft.datetime))}</span>${I.down.replace('width="18" height="18"', 'width="16" height="16"')}<input type="datetime-local" id="dt" value="${esc(draft.datetime)}"></label>`}</div>
       <div class="wsearch">${searchBox('workout', draft.q)}</div>
-      ${draft.q.trim() ? pickResults(draft.q) : `<div class="selbody"><div data-bodyact="toggle">${bodyPair(fill, p, { interactive: true, label: t(byGroup ? 'counterNoneG' : 'counterNone') })}</div>
+      ${draft.q.trim() ? pickResults(draft.q) : `${plateBody(fill, labels, 'toggle', t(byGroup ? 'counterNoneG' : 'counterNone'))}${cbl}
         <button class="detailtgl" role="switch" aria-checked="${!byGroup}" data-act="tapmode" data-v="${byGroup ? 'muscles' : 'groups'}"><span>${esc(t('tapDetail'))}</span><span class="switch" aria-hidden="true" aria-checked="${!byGroup}"><i></i></span></button>
-        <div class="count">${count}</div></div>
       <div class="chips" role="group">${chips}</div>
       <div class="glist">${groupsHtml}</div>`}
       ${draft.id ? `<div style="padding:18px 16px 0"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button></div>` : ''}
     </div></div>
-    <div class="ofoot"><div class="in">${foot}${!draft.id ? `<p class="note autonote">${esc(t('autoNote'))}</p>` : ''}</div></div>`;
+    <div class="ofoot${nm || draft.id ? '' : ' idle'}"><div class="in">${foot}</div></div>`;
 }
+const whenTxt = v => { const d = new Date(v); if (isNaN(d)) return t('when'); const n = dayDiff(d); return n === 0 ? t('todayAt', { t: fmtTime(d) }) : n === 1 ? t('yesterdayAt', { t: fmtTime(d) }) : `${fmtLong(d)}, ${fmtTime(d)}`; };
 /* muscles ajoutés ou retirés depuis le dernier « Valider » */
 function draftPending() {
   return [...draft.sel].some(m => !draft.base.has(m)) || [...draft.base].some(m => !draft.sel.has(m));
@@ -1100,16 +1149,45 @@ function commitWorkout(finish) {
   const late = !draft.id && now - dt.getTime() > AUTO_CLOSE;
   const keepOpen = fresh && !finish && !late;
   upsertSession(keepOpen ? { ...rec, open: true, lastAt: now } : closedCopy(rec));
+  if (!keepOpen && fresh && !late) { openDone(rec.id); return; }
   closeOverlay();
-  if (!keepOpen) toast(t(fresh && !late ? 'liveDone' : 'saved'), t('shareShort'), () => openShare('session', rec.id));
+  if (!keepOpen) toast(t('saved'), t('shareShort'), () => openShare('session', rec.id));
   else toast(added.length ? t('liveSaved', { x: listText(sessionGroups(added).map(x => low(gName(x.group)))) }) : t('liveUpdated'));
 }
 function finishLive() {
   const s = openSession(); if (!s) return;
   upsertSession(closedCopy(s));
-  render();
-  toast(t('liveDone'), t('undo'), () => { const cur = state.sessions.find(x => x.id === s.id); if (cur) { upsertSession({ ...cur, open: true, lastAt: Date.now() }); render(); } });
+  openDone(s.id);
 }
+
+/* ---------- fin de séance (v3.2) : les muscles de la séance passent « en récup » sous les yeux, puis on partage ---------- */
+function openDone(id) {
+  draft = null; hideBubble(); clearToast();
+  ui.done = { id }; ui.overlay = 'done'; ui.tab = 'map'; ui.qMap = '';
+  document.body.classList.add('locked');
+  render(); window.scrollTo(0, 0); renderOverlay();
+}
+function doneHTML() {
+  const fx = sessionEffect(ui.done.id);
+  if (!fx) return '';
+  const { before, after, turned, was, left, first, session } = fx, n = turned.length;
+  const order = []; for (const m of turned) if (!order.includes(GROUP_OF[m])) order.push(GROUP_OF[m]);
+  const step = Math.min(.3, 1.8 / Math.max(1, order.length)), set = new Set(turned);
+  const anim = q => m => set.has(m) ? { delay: +(.5 + order.indexOf(GROUP_OF[m]) * step).toFixed(2), from: first ? q.steel : mapFill(before, q)(m) } : null;
+  const total = knownMuscles(session.muscles).length;
+  const title = n ? tc2('doneTurn', n, first) : t('doneFlat');
+  const worked = total === 1 ? t('doneWorked1') : t('doneWorked', { m: t('counterM', { n: total }) });
+  const sub = first ? t('doneFirst') : was > left ? (left ? t('doneLeft', { a: was, b: left }) : was === 1 ? t('doneLeft1') : t('doneLeft0', { a: was })) : worked;
+  const c = plateInk(), q = { ...pal(), gap: c.halo, flash: c.ink };
+  // première séance : le reste du corps est neutre, pas rouge
+  const fill = first ? m => after[m].state === 'recover' ? heatColor(q, 1) : isTracked(m) ? q.steel : q.off : mapFill(after, q);
+  return `<div class="scroll"><div class="done"><h1>${esc(title)}</h1><p>${esc(sub)}</p>
+      <button class="dbody${ui.done.still ? ' still' : ''}" data-act="replay" aria-label="${esc(t('doneReplay'))}">${bodyPair(fill, q, { anim: anim(q) })}</button></div></div>
+    <div class="ofoot plainf"><div class="in"><div class="two"><button class="btn line" data-act="share" data-k="session" data-id="${esc(session.id)}">${I.share}${esc(t('shareShort'))}</button><button class="btn plain" data-act="donemap">${esc(t('doneMap'))}</button></div>
+      <button class="flink" data-act="donereopen">${esc(t('doneReopen'))}</button></div></div>`;
+}
+/* première séance : rien ne « repasse » au vert, les muscles passent en récup */
+const tc2 = (k, n, neutral) => { const cb = state.settings.cb || neutral ? 'Cb' : ''; return n === 1 ? t(k + cb + '1') : t(k + cb, { n }); };
 
 /* ---------- plein écran : muscles suivis, accueil, article ---------- */
 function trackList() {
@@ -1149,7 +1227,8 @@ function onbHTML() {
     body = `${num(2)}<h2 class="h1">${esc(t('onbTrackTitle'))}</h2><p>${esc(t('onbTrackText'))}</p><div>${trackList()}</div>`;
   } else if (step === 3) {
     body = `${num(3)}<h2 class="h1">${esc(t('onbHowTitle'))}</h2><p>${esc(t('onbHowText'))}</p>
-      <div class="card how" style="padding:16px"><div><i class="sw rec"></i><span><b>${esc(t('stRecover'))}</b><br>${esc(t('onbRec'))}</span></div><div><i class="sw ready"></i><span><b>${esc(t('stReady'))}</b><br>${esc(t('onbReady'))}</span></div><div><i class="sw tgt"></i><span><b>${esc(t('stTarget'))}</b><br>${esc(t('onbTarget'))}</span></div></div>`;
+      <div class="card how" style="padding:16px"><div><i class="sw rec"></i><span><b>${esc(t('stRecover'))}</b><br>${esc(tc('onbRec'))}</span></div><div><i class="sw ready"></i><span><b>${esc(t('stReady'))}</b><br>${esc(tc('onbReady'))}</span></div><div><i class="sw tgt"></i><span><b>${esc(t('stTarget'))}</b><br>${esc(tc('onbTarget'))}</span></div></div>
+      <div class="card" style="padding:4px 16px">${cbRow()}</div>`;
   } else {
     body = `${num(4)}<div class="ihero"><img src="icon-192.png" alt="" width="88" height="88"></div><h2 class="h1">${tx('instTitle')}</h2><p>${tx('instWhy')}</p>${guideHTML(ui.instTab)}`;
   }
@@ -1166,7 +1245,7 @@ function installHTML() {
     <div class="scroll"><div class="onb" style="padding-top:12px"><div class="ihero"><img src="icon-192.png" alt="" width="88" height="88"></div><h2 class="h1">${tx('instTitle')}</h2><p>${tx('instWhy')}</p>${guideHTML(ui.instTab)}</div></div>`;
 }
 function articleHTML(a) {
-  const one = n => `<div class="eyebrow">${esc(t('art' + n + 'Eyebrow'))}</div><h2>${esc(t('art' + n + 'Title'))}</h2><div class="bodytxt">${t('art' + n + 'Body')}</div>`;
+  const one = n => `<div class="eyebrow">${esc(t('art' + n + 'Eyebrow'))}</div><h2>${esc(t('art' + n + 'Title'))}</h2><div class="bodytxt">${n === 2 ? tc('art2Body') : t('art' + n + 'Body')}</div>`;
   const studies = `<hr><div class="eyebrow">${esc(t('studies'))}</div><ul class="studies" style="margin-top:10px;font-size:14px">${STUDIES.map(x => `<li><a href="${x.url}" target="_blank" rel="noopener">${esc(x.ref)}</a> — ${esc(x[lang()])}</li>`).join('')}</ul>`;
   const content = a === 'all' ? [1, 2, 3].map(one).join('<hr>') + studies : one(+a) + (a === '3' ? studies : '');
   return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('back'))}">${I.back}</button><h1>${esc(a === 'all' ? t('method') : '')}</h1><span></span></div>
@@ -1177,7 +1256,7 @@ function renderOverlay() {
   const o = $('#overlay');
   if (!ui.overlay) { o.innerHTML = ''; if (!ui.sheet) document.body.classList.remove('locked'); return; }
   const prev = o.querySelector('.scroll'), y = prev ? prev.scrollTop : 0;
-  const html = ui.overlay === 'workout' ? workoutHTML() : ui.overlay === 'exlist' ? exListHTML() : ui.overlay === 'tracked' ? trackedHTML() : ui.overlay === 'onb' ? onbHTML() : ui.overlay === 'install' ? installHTML() : ui.overlay === 'oldlocal' ? oldLocalHTML() : ui.overlay === 'share' ? shareHTML() : articleHTML(ui.article);
+  const html = ui.overlay === 'workout' ? workoutHTML() : ui.overlay === 'exlist' ? exListHTML() : ui.overlay === 'tracked' ? trackedHTML() : ui.overlay === 'onb' ? onbHTML() : ui.overlay === 'install' ? installHTML() : ui.overlay === 'oldlocal' ? oldLocalHTML() : ui.overlay === 'share' ? shareHTML() : ui.overlay === 'done' ? doneHTML() : articleHTML(ui.article);
   o.innerHTML = `<div class="overlay" role="dialog" aria-modal="true">${html}</div>`;
   const nx = o.querySelector('.scroll'); if (nx) nx.scrollTop = y;
 }
@@ -1308,6 +1387,8 @@ function importFile(file) {
 }
 
 document.addEventListener('click', e => {
+  // date de la séance : le champ est transparent sous le texte ; sur ordinateur, on ouvre le calendrier nous-mêmes
+  if (e.target.id === 'dt' && e.target.showPicker) { try { e.target.showPicker(); } catch (er) {} return; }
   const tapBody = e.target.closest('[data-bodyact] [data-m]');
   if (tapBody) {
     const m = tapBody.dataset.m, mode = tapBody.closest('[data-bodyact]').dataset.bodyact;
@@ -1343,7 +1424,12 @@ document.addEventListener('click', e => {
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
     case 'livefinish': finishLive(); break;
     case 'newsx': updateSettings({ news: NEWS }); render(); break;
-    case 'newsshare': updateSettings({ news: NEWS }); render(); openShare('state'); break;
+    case 'cb': updateSettings({ cb: !state.settings.cb }); applyTheme(); if (ui.unlocked) render(); if (ui.overlay) renderOverlay(); break;
+    case 'histmore': ui.histN = (ui.histN || HIST_STEP) + HIST_STEP; render(); break;
+    case 'uncheck': draft.sel = new Set(draft.live || draft.id ? draft.base : []); renderOverlay(); break;
+    case 'replay': ui.done.still = false; renderOverlay(); break;
+    case 'donemap': closeOverlay(); window.scrollTo(0, 0); break;
+    case 'donereopen': { const cur = state.sessions.find(x => x.id === (ui.done && ui.done.id)); if (!cur) { closeOverlay(); break; } upsertSession({ ...cur, open: true, lastAt: Date.now() }); openWorkout(openSession()); render(); break; }
     case 'share': openShare(d.k, d.id); break;
     case 'sharefmt': if (ui.share && ui.share.format !== d.v) { ui.share.format = ui.shareFmt = d.v; makeShare(); } break;
     case 'sharebg': if (ui.share && ui.share.bg !== d.v) { ui.share.bg = ui.shareBg = d.v; makeShare(); } break;
@@ -1485,12 +1571,14 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const sc = e.target.dataset && e.target.dataset.q;
   if (sc) {
+    // onglet Carte : la barre est sous le corps ; dès qu'on tape, elle passe en haut avec les résultats
+    if (sc === 'map' && !getQ(sc).trim()) window.scrollTo(0, 0);
     setQ(sc, e.target.value);
     const pos = e.target.selectionStart;
     rerenderQ(sc);
     focusQ(sc, pos);
   }
-  if (e.target.id === 'dt' && draft) draft.datetime = e.target.value;
+  if (e.target.id === 'dt' && draft) { draft.datetime = e.target.value; const x = $('#dttxt'); if (x) x.textContent = whenTxt(draft.datetime); }
 });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('li.pick[data-act]')) { e.preventDefault(); e.target.click(); return; }
@@ -1541,7 +1629,7 @@ else initSync({
   unlock: () => unlock(),
   status: () => updateSyncUI(),
   idle: () => !ui.overlay && !ui.sheet,
-  data: () => { applyPendingLang(); setLang(state.settings.lang); applyTheme(); if (ui.unlocked) { render(); if (ui.overlay && ui.overlay !== 'workout') renderOverlay(); } },
+  data: () => { applyPendingLang(); setLang(state.settings.lang); applyTheme(); if (ui.unlocked) { render(); if (ui.overlay && ui.overlay !== 'workout' && ui.overlay !== 'done') renderOverlay(); } },
 }).then(ok => {
   if (ok) { if (!ui.unlocked) unlock(); if (isLocal()) startBackupReminders(); maybeOnboard(); }
   if (ok && legacyResult.n) toast(legacyResult.n === 1 ? t('legDone1') : t('legDone', { n: legacyResult.n }));

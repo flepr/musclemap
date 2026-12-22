@@ -56,6 +56,17 @@ function wrap(ctx, s, max) {
   return lines;
 }
 
+/* Pastille de la légende : couleur ; en mode daltonien, contour seul ({ out }) ou hachures ({ hatch: [clair, foncé] }) */
+function swatch(ctx, it, x, y, d, k) {
+  const path = () => { ctx.beginPath(); ctx.arc(x + d / 2, y + d / 2, d / 2 - (it.out ? 1.5 * k : 0), 0, Math.PI * 2); };
+  if (it.out) { ctx.strokeStyle = it.out; ctx.lineWidth = 3 * k; path(); ctx.stroke(); return; }
+  ctx.fillStyle = it.hatch ? it.hatch[0] : it.color; path(); ctx.fill();
+  if (!it.hatch) return;
+  ctx.save(); path(); ctx.clip(); ctx.strokeStyle = it.hatch[1]; ctx.lineWidth = 3 * k;
+  for (let i = -d; i < d * 2; i += 8 * k) { ctx.beginPath(); ctx.moveTo(x + i, y + d); ctx.lineTo(x + i + d, y); ctx.stroke(); }
+  ctx.restore();
+}
+
 /* spec : {
      format: 'story' | 'post', bg: 'dark' | 'light', svg: bodyPair(...) (viewBox 416 × 460), lang,
      eyebrow, views: [face, dos], foot: [url, phrase], legend: [{ color, label }],
@@ -141,7 +152,7 @@ export async function drawImage(spec) {
   const ws = spec.legend.map(it => dot + gap + ctx.measureText(it.label).width);
   let lx = cx - (ws.reduce((s, w) => s + w, 0) + sep * (ws.length - 1)) / 2;
   spec.legend.forEach((it, i) => {
-    ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(lx + dot / 2, fy - 10 * k, dot / 2, 0, Math.PI * 2); ctx.fill();
+    swatch(ctx, it, lx, fy - 10 * k - dot / 2, dot, k);
     ctx.fillStyle = C.legend; ctx.textAlign = 'left'; ctx.fillText(it.label, lx + dot + gap, fy);
     lx += ws[i] + sep;
   });

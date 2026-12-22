@@ -45,9 +45,10 @@ export function allStates(now = Date.now()) {
   return out;
 }
 
-/* Liste « À cibler » : une entrée par groupe en retard.
-   - groupe entièrement en retard → on nomme le groupe
-   - groupe partiellement en retard → on nomme le(s) muscle(s) en retard
+/* Groupes musculaires à travailler : une entrée par groupe qui a au moins un muscle en retard.
+   - groupe entièrement en retard → on nomme le groupe ; partiellement → on nomme le(s) muscle(s) en retard.
+   - days : jours depuis la dernière fois qu'un de ces muscles a travaillé (v3.2 ; avant, le muscle le plus en retard
+     donnait son chiffre à tout le groupe : « Épaules, 35 jours » alors que seule la coiffe était à 35).
    Tri : « jamais » d'abord, puis du plus ancien au plus récent. */
 export function targets(states) {
   const items = [];
@@ -56,32 +57,81 @@ export function targets(states) {
     if (!tm.length) continue;
     const late = tm.filter(m => states[m].state === 'target');
     if (!late.length) continue;
-    const never = late.every(m => states[m].never);
-    const days = Math.max(...late.map(m => states[m].days));
-    items.push({ group: g, family: f.id, muscles: late, whole: late.length === tm.length, never, days });
+    items.push({ group: g, family: f.id, muscles: late, whole: late.length === tm.length, ...rest(late, states) });
   }
   items.sort((a, b) => (b.never - a.never) || (b.days - a.days));
   return items;
 }
+/* Repos d'un ensemble de muscles : celui du muscle travaillé en dernier. « older » : ceux qui attendent depuis plus longtemps */
+function rest(ms, states) {
+  const never = ms.every(m => states[m].never), days = Math.min(...ms.map(m => states[m].days));
+  return { never, days, older: never ? [] : ms.filter(m => states[m].never || Math.floor(states[m].days) > Math.floor(days)) };
+}
 
-/* Titre « Priorité : … » — renvoie { kind, labels, more } :
-   kind 'items' : ce qui est rouge sur la carte. Un groupe dont au moins la moitié des muscles suivis
-   est à travailler est nommé par le groupe (« dos », « trapèzes ») ; sinon on nomme ses muscles en
-   retard (« coiffe des rotateurs »). Les groupes passent avant les muscles isolés ; à égalité,
-   « jamais » d'abord puis le plus en retard. Pas de nom de famille générique (« haut du corps ») :
-   il englobait des muscles déjà travaillés. Jusqu'à 4 noms ; au-delà, 3 noms puis « et N autres ».
+/* Liste « Jours de repos » (v3.2) : tous les groupes musculaires suivis. Un groupe dont une partie seulement est en
+   retard donne deux lignes (« Dos » à jour, « Lombaires » en retard).
+   → [{ group, muscles, partial, state: 'target'|'ready'|'recover', days, never, older }] */
+export function restRows(states) {
+  const rows = [];
+  for (const f of FAMILIES) for (const g of f.groups) {
+    const tm = trackedMuscles(g);
+    if (!tm.length) continue;
+    const late = tm.filter(m => states[m].state === 'target'), ok = tm.filter(m => states[m].state !== 'target');
+    if (late.length) rows.push({ group: g, muscles: late, partial: ok.length > 0, state: 'target', ...rest(late, states) });
+    if (ok.length) rows.push({ group: g, muscles: ok, partial: false, state: ok.some(m => states[m].state === 'recover') ? 'recover' : 'ready', ...rest(ok, states) });
+  }
+  const late = r => r.state === 'target';
+  return rows.sort((a, b) => (late(b) - late(a)) || (b.never - a.never) || (b.days - a.days));
+}
+/* Groupes musculaires qui passeront « à travailler » dans les 24 h */
+export function dueTomorrow(states) {
+  const T = state.settings.targetDays;
+  return Object.keys(GROUPS).filter(g => trackedMuscles(g).some(m => { const s = states[m]; return !s.never && s.days < T && s.days + 1 >= T; }));
+}
+
+/* Titre « Priorité : … » — renvoie { kind, labels } :
+   kind 'items' : les 2 premières priorités (v3.2 ; les autres noms sont sur le corps). Un groupe dont au moins la
+   moitié des muscles suivis est à travailler est nommé par le groupe (« dos ») ; sinon on nomme ses muscles en retard
+   (« coiffe des rotateurs »). Les groupes passent avant les muscles isolés ; à égalité, « jamais » d'abord puis le
+   plus en retard. Pas de nom de famille générique (« haut du corps ») : il englobait des muscles déjà travaillés.
    kind 'clear' (rien à travailler), 'first' (aucune séance). */
+export const namedByGroup = (g, muscles) => muscles.length * 2 >= trackedMuscles(g).length;
 export function priority(list, label) {
   if (!state.sessions.length) return { kind: 'first' };
   if (!list.length) return { kind: 'clear' };
   const groups = [], singles = [];
   for (const it of list) {
-    if (it.whole || it.muscles.length * 2 >= trackedMuscles(it.group).length) groups.push(label(it.group, null));
+    if (it.whole || namedByGroup(it.group, it.muscles)) groups.push(label(it.group, null));
     else for (const m of it.muscles) singles.push(label(null, m));
   }
-  const names = [...groups, ...singles];
-  const n = names.length <= 4 ? names.length : 3;   // jamais « et 1 autre » : on écrit le 4e nom
-  return { kind: 'items', labels: names.slice(0, n), more: names.length - n };
+  return { kind: 'items', labels: [...groups, ...singles].slice(0, 2) };
+}
+
+/* Régularité (historique, v3.2) : nombre de séances par groupe musculaire suivi et par semaine (lundi → dimanche).
+   weeks : débuts de semaine, du plus ancien au plus récent ; → { rows: [{ group, counts }], weeks, since } ; since = 1re semaine
+   avec une séance (index), pour ne pas compter comme « manquées » les semaines d'avant la première séance. */
+export function regularity(weeks) {
+  const idx = d => { const t = new Date(d).getTime(); let k = -1; for (let i = 0; i < weeks.length; i++) if (t >= weeks[i]) k = i; return k; };
+  const rows = Object.fromEntries(FAMILIES.flatMap(f => f.groups).filter(g => trackedMuscles(g).length).map(g => [g, weeks.map(() => 0)]));
+  let first = Infinity;
+  for (const s of state.sessions) {
+    first = Math.min(first, new Date(s.datetime).getTime());
+    const k = idx(s.datetime); if (k < 0) continue;
+    for (const g of new Set(s.muscles.map(m => GROUP_OF[m]))) if (rows[g]) rows[g][k]++;
+  }
+  return { rows: Object.entries(rows).map(([group, counts]) => ({ group, counts })), since: first === Infinity ? weeks.length : Math.max(0, idx(first)) };
+}
+
+/* Fin de séance (v3.2) : états avant (sans cette séance) et après */
+export function sessionEffect(id, now = Date.now()) {
+  const s = state.sessions.find(x => x.id === id);
+  if (!s) return null;
+  const after = allStates(now), all = state.sessions;
+  state.sessions = all.filter(x => x.id !== id);
+  const before = allStates(now);
+  state.sessions = all;
+  const n = st => ALL_MUSCLES.filter(m => st[m].state === 'target').length;
+  return { session: s, before, after, turned: s.muscles.filter(m => MUSCLES[m] && isTracked(m) && before[m].state !== 'recover' && after[m].state === 'recover'), was: n(before), left: n(after), first: all.length === 1 };
 }
 
 /* Prochain muscle qui passera « à cibler » (quand rien ne l'est) */

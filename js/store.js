@@ -10,12 +10,12 @@ const TOMB_TTL = 90 * 24 * 3.6e6;          // traces de suppression oubliées ap
 export const DEFAULT_SETTINGS = {
   lang: 'auto', theme: 'auto',
   recSmall: DEFAULTS.recSmall, recBig: DEFAULTS.recBig, targetDays: DEFAULTS.targetDays,
-  entry: 'groups', excluded: [], onboarded: false, stats: true, news: '', legacy: '', notif: null, body: 'm', updatedAt: 0, t: {},
+  entry: 'groups', excluded: [], onboarded: false, stats: true, news: '', legacy: '', notif: null, body: 'm', cb: false, updatedAt: 0, t: {},
 };
 /* Réglages synchronisés un par un : t[clé] = date de la dernière modification de ce réglage.
    À la fusion, chaque réglage garde la valeur modifiée le plus récemment ; un réglage jamais touché
    (t = 0, valeur par défaut d'un appareil neuf) ne remplace jamais un réglage choisi ailleurs. */
-const SETTING_KEYS = ['lang', 'theme', 'recSmall', 'recBig', 'targetDays', 'entry', 'excluded', 'onboarded', 'stats', 'news', 'legacy', 'notif', 'body'];
+const SETTING_KEYS = ['lang', 'theme', 'recSmall', 'recBig', 'targetDays', 'entry', 'excluded', 'onboarded', 'stats', 'news', 'legacy', 'notif', 'body', 'cb'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const state = {
@@ -58,6 +58,7 @@ function cleanSettings(x) {
   if (typeof x.news === 'string') s.news = x.news;   // dernière carte « Nouveautés » fermée
   if (typeof x.legacy === 'string') s.legacy = x.legacy;   // récupération des séances de l'ancien Google Drive / OneDrive : done | skipped
   s.notif = cleanNotif(x.notif);
+  s.cb = !!x.cb;                                             // mode daltonien (v3.2)
   s.body = x.body === 'f' ? 'f' : 'm';                       // silhouette de la carte (v3.0) : m (défaut) | f                             // rappels (v2.19) : lus aussi par le serveur (fonction « notify »)
   s.updatedAt = +x.updatedAt || 0;
   s.t = {};

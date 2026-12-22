@@ -166,42 +166,128 @@ export const PALETTES = {
     tones: ['#d48a16', '#3f6fcf', '#8a5cc4', '#9c8f7a'], hi: .22, lo: .16,
   },
 };
+/* Mode daltonien (v3.2) : un motif par statut, en plus de la couleur (WCAG 1.4.1), et des couleurs choisies par
+   le calcul : au moins 3:1 entre « à travailler » et « en récup », et avec le fond, y compris en simulant
+   la deutéranopie, la protanopie, la tritanopie et le noir et blanc (WCAG 1.4.11).
+   À travailler = hachures ('@t'), en récup = couleur pleine, prêt = contour seul ('@o'). Aplats sans ombrage : un statut = un seul aspect.
+   Les nuances (tones) qui distinguent les muscles d'un groupe vont du clair au foncé, sans reprendre les couleurs des statuts. */
+const CB = {
+  dark: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#f1eee8', solid: '#1b6ca8', hatch: '#ffcc4d', hatch2: '#0e0f11', out: '#8d939b', hollow: '#16181b',
+    tones: ['#f7f4ee', '#c39fe0', '#8a62ad', '#4e3568'] },
+  light: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#17191c', solid: '#08284d', hatch: '#c46a00', hatch2: '#ffffff', out: '#6b7179', hollow: '#f8f7f4',
+    tones: ['#2f1a47', '#6d4694', '#a27fc6', '#d9c6ea'] },
+};
+export const palette = (theme, cb) => cb ? { ...PALETTES[theme], ...CB[theme] } : PALETTES[theme];
 
 /* Couleur « en récupération » : vert intense juste après la séance (1), qui s'estompe
    vers le gris acier « prêt » à la fin de la durée de récup réglée. Courbe adoucie (le vert reste
    franc la première moitié) et plancher de 35 % : tant qu'un muscle est « en récup », il reste
    visiblement vert ; il ne devient gris qu'en passant « prêt ». */
 export function heatColor(pal, i) {
+  if (pal.cb) return pal.solid;                 // mode daltonien : pas de dégradé, un seul aspect
   const s = hexRgb(pal.steel), x = Math.max(0, Math.min(1, i)), f = .35 + .65 * (1 - (1 - x) * (1 - x));
   return '#' + s.map((a, k) => Math.round(a + (pal.heat[k] - a) * f).toString(16).padStart(2, '0')).join('');
 }
 function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
 
 let uid = 0;
-function viewMarkup(view, fill, pal, gid, dx = 0, y0 = 0, interactive = false) {
+/* Un tracé de muscle, selon son remplissage : couleur, '@t' (hachures) ou '@o' (contour seul) */
+let cid = 0;
+function shape(d, c, pal, gid) {
+  if (c === '@t') {
+    const id = gid + 'c' + (++cid);
+    return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="url(#${gid}h)" stroke="${pal.hatch}" stroke-width="3.6" clip-path="url(#${id})"/><path d="${d}" fill="none" stroke="${pal.gap}" stroke-width="1.2" stroke-linejoin="round" pointer-events="none"/>`;
+  }
+  if (c === '@o') return `<path d="${d}" fill="${pal.hollow}" stroke="${pal.out}" stroke-width="1.2" stroke-linejoin="round"/>`;
+  return `<path d="${d}" fill="${c}" stroke="${pal.gap}" stroke-width="1.1" stroke-linejoin="round"/>` + (pal.cb ? '' : `<path d="${d}" fill="url(#${gid})" pointer-events="none"/>`);
+}
+function viewMarkup(view, fill, pal, gid, dx = 0, y0 = 0, interactive = false, anim = null) {
   const V = KINDS[kind].views[view];
   let s = `<g transform="translate(${dx} ${-y0})">`;
   for (const d of KINDS[kind].base) s += `<path d="${d}" fill="${pal.base}"/>`;
   for (const d of V.deco) s += `<path d="${d}" fill="${pal.deco}" stroke="${pal.gap}" stroke-width="1.1"/>`;
   for (const [id, ds] of V.muscles) {
-    const c = fill(id);
+    const c = fill(id), a = anim && anim(id);
     s += `<g class="m${interactive ? ' tap' : ''}" data-m="${id}">`;
-    for (const d of ds) s += `<path d="${d}" fill="${c}" stroke="${pal.gap}" stroke-width="1.1" stroke-linejoin="round"/><path d="${d}" fill="url(#${gid})" pointer-events="none"/>`;
+    for (const d of ds) s += shape(d, c, pal, gid);
+    // fin de séance : l'aspect d'avant, posé par-dessus, s'efface après un éclat (sans animation, on voit l'aspect final)
+    if (a) s += `<g class="was" style="animation-delay:${a.delay}s">${ds.map(d => shape(d, a.from, pal, gid)).join('')}</g><g class="flash" style="animation-delay:${a.delay}s">${ds.map(d => `<path d="${d}" fill="${pal.flash || '#f1eee8'}"/>`).join('')}</g>`;
     s += '</g>';
   }
   for (const d of V.details) s += `<path d="${d}" fill="none" stroke="${pal.detail}" stroke-width=".9" stroke-linecap="round" opacity=".55" pointer-events="none"/>`;
   return s + '</g>';
 }
 function defs(pal, gid) {
+  if (pal.cb) return `<defs><pattern id="${gid}h" width="5.6" height="5.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5.6" height="5.6" fill="${pal.hatch}"/><rect width="1.7" height="5.6" fill="${pal.hatch2}"/></pattern></defs>`;
   return `<defs><radialGradient id="${gid}" cx="50%" cy="32%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="${pal.hi}"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${pal.lo}"/></radialGradient></defs>`;
 }
 
 /* Corps entier, face + dos côte à côte. fill(id) → couleur. */
-export function bodyPair(fill, pal, { interactive = false, label = '' } = {}) {
+export function bodyPair(fill, pal, { interactive = false, label = '', anim = null, over = '' } = {}) {
   const gid = 'vol' + (++uid);
   return `<svg viewBox="0 0 416 460" role="img" aria-label="${label}" class="body">${defs(pal, gid)}`
-    + viewMarkup('front', fill, pal, gid, 0, 0, interactive)
-    + viewMarkup('back', fill, pal, gid, 216, 0, interactive) + '</svg>';
+    + viewMarkup('front', fill, pal, gid, 0, 0, interactive, anim)
+    + viewMarkup('back', fill, pal, gid, 216, 0, interactive, anim) + over + '</svg>';
+}
+
+/* Petite silhouette (historique) : le corps gris est partagé (<symbol>), seuls les muscles travaillés sont dessinés */
+export function miniBase(pal) {
+  const one = view => { const V = KINDS[kind].views[view]; return KINDS[kind].base.map(d => `<path d="${d}" fill="${pal.base}"/>`).join('') + V.muscles.map(([, ds]) => ds.map(d => `<path d="${d}" fill="${pal.off}"/>`).join('')).join(''); };
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="minibody" viewBox="0 0 376 460"><g transform="translate(-20 0)">${one('front')}</g><g transform="translate(176 0)">${one('back')}</g></symbol></svg>`;
+}
+export function miniBody(muscles, color) {
+  const set = new Set(muscles), one = view => KINDS[kind].views[view].muscles.filter(([id]) => set.has(id)).map(([, ds]) => ds.map(d => `<path d="${d}"/>`).join('')).join('');
+  return `<svg class="mini" viewBox="0 0 376 460" aria-hidden="true"><use href="#minibody" width="376" height="460"/><g fill="${color}"><g transform="translate(-20 0)">${one('front')}</g><g transform="translate(176 0)">${one('back')}</g></g></svg>`;
+}
+
+/* ---------- étiquettes posées sur le corps (v3.2) : nom et jours de repos, reliés au muscle ----------
+   Une place fixe par groupe musculaire (repère 416 × 460 de bodyPair) : les 13 étiquettes tiennent ensemble sans
+   se toucher. v : vue du trait ; s : côté (l, r) ; m : muscle visé quand tout le groupe est concerné ; from : départ du trait.
+   « alt » : autre place quand le muscle concerné ne se voit que de dos (arrière d'épaule, coiffe, extenseurs). */
+const SLOTS = {
+  epaules: { x: 12, y: 44, a: 'start', from: [24, 72], v: 'front', s: 'l', m: 'delt_lat', alt: { x: 240, y: 94, a: 'end', from: [243, 98], v: 'back', s: 'l', m: 'coiffe' } },
+  pectoraux: { x: 134, y: 32, a: 'start', from: [146, 60], v: 'front', s: 'r', m: 'pec_haut' },
+  trapezes: { x: 284, y: 32, a: 'end', from: [272, 60], v: 'back', s: 'l', m: 'trap_haut' },
+  dos: { x: 404, y: 44, a: 'end', from: [378, 72], v: 'back', s: 'r', m: 'dorsal' },
+  biceps: { x: 180, y: 146, a: 'start', from: [178, 152], v: 'front', s: 'r', m: 'bic_long' },
+  triceps: { x: 238, y: 192, a: 'end', from: [241, 186], v: 'back', s: 'l', m: 'tri_lat' },
+  abdos: { x: 182, y: 240, a: 'start', from: [179, 235], via: [166, 235], v: 'front', s: 'r', m: 'abdos' },
+  avantbras: { x: 6, y: 334, a: 'start', from: [22, 320], v: 'front', s: 'l', m: 'flech', alt: { x: 238, y: 284, a: 'end', from: [241, 278], v: 'back', s: 'l', m: 'ext' } },
+  adducteurs: { x: 161, y: 322, a: 'start', from: [170, 309], v: 'front', s: 'r', m: 'adduc' },
+  ischios: { x: 264, y: 346, a: 'end', from: [266, 340], v: 'back', s: 'l', m: 'ischio_bf' },
+  quadriceps: { x: 151, y: 374, a: 'start', from: [154, 361], v: 'front', s: 'r', m: 'quad_ext' },
+  mollets: { x: 262, y: 398, a: 'end', from: [264, 392], v: 'back', s: 'l', m: 'gastro' },
+  fessiers: { x: 410, y: 334, a: 'end', from: [396, 320], v: 'back', s: 'r', m: 'fess_grand' },
+};
+/* centre d'un muscle (moitié gauche du dessin), sur la vue demandée ; le plus grand de ses tracés, sauf le grand droit (3e tablette) */
+function center(m, view) {
+  const e = KINDS[kind].lists[view].find(([id]) => id === m);
+  if (!e) return null;
+  const area = p => Math.abs(p.reduce((s, [x, y], i) => { const [x2, y2] = p[(i + 1) % p.length]; return s + x * y2 - x2 * y; }, 0));
+  const p = m === 'abdos' ? e[1][2] : [...e[1]].sort((a, b) => area(b) - area(a))[0];
+  return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+}
+/* items : [{ group, muscles, label, days }] ; days '' = nom seul. ink / num / halo : couleurs du texte, du chiffre et du contour */
+export function plateLabels(items, { ink, num, line, halo }) {
+  let lines = '', dots = '', names = '', nums = '', hits = '';
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  for (const it of items) {
+    let S = SLOTS[it.group]; if (!S) continue;
+    const seen = v => it.muscles.filter(m => center(m, v));
+    if (S.alt && !seen(S.v).length) S = S.alt;
+    const vis = seen(S.v); if (!vis.length) continue;
+    const c = center(vis.includes(S.m) ? S.m : vis[0], S.v);
+    const x = (S.s === 'l' ? c[0] : W - c[0]) + (S.v === 'back' ? 216 : 0), y = c[1];
+    const from = it.days || S.from[1] < S.y || S.y > 300 ? S.from : [S.from[0], S.from[1] - 20];
+    const path = `M${from[0]} ${from[1]}${S.via ? `L${S.via[0]} ${S.via[1]}` : ''}L${x.toFixed(1)} ${y.toFixed(1)}`;
+    lines += `<path d="${path}"/>`; dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`;
+    const w = Math.max(44, String(it.label).length * 6.6);
+    hits += `<rect class="tap" data-m="${it.muscles[0]}" x="${S.a === 'end' ? S.x - w : S.x}" y="${S.y - 16}" width="${w}" height="42" fill="transparent"/>`;
+    names += `<text x="${S.x}" y="${S.y}" text-anchor="${S.a}">${esc(it.label)}</text>`;
+    if (it.days) nums += `<text x="${S.x}" y="${S.y + 20}" text-anchor="${S.a}"${it.days.length > 5 ? ' font-size="16"' : ''}>${esc(it.days)}</text>`;
+  }
+  return `<g class="plate" aria-hidden="true"><g fill="none" stroke="${halo}" stroke-width="3.6">${lines}</g><g fill="none" stroke="${line}" stroke-width="1.2">${lines}</g><g fill="${ink}" stroke="${halo}" stroke-width="1.6">${dots}</g>`
+    + `<g class="pname" fill="${ink}" stroke="${halo}">${names}</g><g class="pnum" fill="${num}" stroke="${halo}">${nums}</g>${hits}</g>`;
 }
 
 /* Vignette d'un groupe : seulement les vues où il apparaît, recadrée sur sa zone */
