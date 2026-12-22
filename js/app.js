@@ -12,7 +12,7 @@ import * as NF from './notify.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.1.1';
+const VERSION = '3.1.2';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.1';
@@ -342,7 +342,9 @@ function closeShare() {
 }
 function shareHTML() {
   const sh = ui.share, [W, H] = FORMATS[sh.format];
-  const size = `width:min(100%, calc(min(58vh, 560px) * ${(W / H).toFixed(4)}));aspect-ratio:${W} / ${H}`;
+  // l'aperçu prend toute la hauteur libre (unités de conteneur), sans faire défiler l'écran
+  const r = (W / H).toFixed(4);
+  const size = `aspect-ratio:${W} / ${H};width:min(100%, calc(min(58vh, 560px) * ${r}));width:min(100cqw, calc(100cqh * ${r}))`;
   const prev = sh.url
     ? `<img class="shimg" src="${sh.url}" alt="${esc(t('sharePreview'))}" style="${size}">`
     : `<div class="shimg wait ${sh.bg}" style="${size}"><span>${esc(t(sh.err ? 'shareError' : 'shareMaking'))}</span></div>`;
