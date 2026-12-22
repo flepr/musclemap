@@ -1,13 +1,13 @@
 /* MuscleMap — image à partager (v3.1)
    Deux vues : une séance (muscles travaillés en vert) ou l'état actuel de la carte.
    L'image est dessinée sur l'appareil (canvas) : rien n'est envoyé nulle part.
-   Toujours en thème sombre, quel que soit le thème de l'app : le noir, le vert et le rouge ressortent mieux
-   dans une story. Formats : story (1080 × 1920) et post (1080 × 1350, le format portrait d'Instagram). */
+   Fond noir ou blanc au choix (v3.1.1), par défaut celui du thème de l'app. Formats : story (1080 × 1920) et post (1080 × 1350, le format portrait d'Instagram). */
 
 export const FORMATS = { story: [1080, 1920], post: [1080, 1350] };
 
-const C = {
-  bg: '#0e0f11', ink: '#f2f2ef', muted: '#9aa0a8', faint: '#6b7178', accent: '#d42a1c', amber: '#e8a33a', line: '#23272c',
+const THEMES = {
+  dark: { bg: '#0e0f11', ink: '#f2f2ef', muted: '#9aa0a8', faint: '#6b7178', accent: '#d42a1c', amber: '#e8a33a', line: '#23272c', legend: '#c4c8ce', halo: 'rgba(255,255,255,0.06)', halo0: 'rgba(255,255,255,0)' },
+  light: { bg: '#ffffff', ink: '#17191c', muted: '#5f656d', faint: '#8a9099', accent: '#c8231a', amber: '#a8650a', line: '#e4e1db', legend: '#3a3f45', halo: 'rgba(23,25,28,0.045)', halo0: 'rgba(23,25,28,0)' },
 };
 const COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const SANS = 'Barlow, system-ui, sans-serif';
@@ -57,7 +57,7 @@ function wrap(ctx, s, max) {
 }
 
 /* spec : {
-     format: 'story' | 'post', svg: bodyPair(...) (viewBox 416 × 460), lang,
+     format: 'story' | 'post', bg: 'dark' | 'light', svg: bodyPair(...) (viewBox 416 × 460), lang,
      eyebrow, views: [face, dos], foot: [url, phrase], legend: [{ color, label }],
      session: { title, sub }   — vue séance
      state: { n, of, label, sub } — vue carte (n muscles en récup sur of)
@@ -68,7 +68,7 @@ export async function drawImage(spec) {
   const post = spec.format === 'post', k = post ? .82 : 1;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
+  const ctx = cv.getContext('2d'), C = THEMES[spec.bg] || THEMES.dark;
   ctx.textBaseline = 'alphabetic';
   const cx = W / 2, maxW = W - 2 * 90;
 
@@ -142,7 +142,7 @@ export async function drawImage(spec) {
   let lx = cx - (ws.reduce((s, w) => s + w, 0) + sep * (ws.length - 1)) / 2;
   spec.legend.forEach((it, i) => {
     ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(lx + dot / 2, fy - 10 * k, dot / 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c4c8ce'; ctx.textAlign = 'left'; ctx.fillText(it.label, lx + dot + gap, fy);
+    ctx.fillStyle = C.legend; ctx.textAlign = 'left'; ctx.fillText(it.label, lx + dot + gap, fy);
     lx += ws[i] + sep;
   });
   const bottom = fy - (post ? 56 : 76) * k;
@@ -154,7 +154,7 @@ export async function drawImage(spec) {
   const bx = cx - bw / 2, by = top + (bottom - top - labelH - bh) / 2;
   // halo discret derrière le corps
   const g = ctx.createRadialGradient(cx, by + bh * .45, 10, cx, by + bh * .45, bw * .75);
-  g.addColorStop(0, 'rgba(255,255,255,0.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  g.addColorStop(0, C.halo); g.addColorStop(1, C.halo0);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const img = await svgImage(spec.svg, bw, bh);
   ctx.drawImage(img, bx, by, bw, bh);

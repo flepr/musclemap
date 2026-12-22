@@ -473,5 +473,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .shprev { display: flex; justify-content: center; }
 .shimg { display: block; height: auto; border-radius: 16px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); background: #0e0f11; }
 .shimg.wait { display: flex; align-items: center; justify-content: center; color: #9aa0a8; font-size: 14px; }
+.shimg.wait.light { background: #ffffff; color: #8a9099; }
+.shwrap .seg + .seg { margin-top: -6px; }
 .shwrap .note { text-align: center; padding: 0 8px; }
 .btn[disabled] { opacity: .5; cursor: default; }

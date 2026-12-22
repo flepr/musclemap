@@ -12,7 +12,7 @@ import * as NF from './notify.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.1.0';
+const VERSION = '3.1.1';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.1';
@@ -284,10 +284,10 @@ function newsCard() {
 /* ---------- image à partager (v3.1, js/share.js) ----------
    « Partager ma carte » (onglet Carte) ou icône de partage d'une séance (écran de la séance, toast de fin).
    L'image est préparée dès l'ouverture : Safari n'accepte le menu de partage que juste après un toucher. */
-function shareSpec(kind, id, format) {
+function shareSpec(kind, id, format, bg) {
   setBodyKind(state.settings.body);
-  const p = PALETTES.dark, green = heatColor(p, 1);
-  const base = { format, lang: locale(), views: [t('viewFront'), t('viewBack')], foot: ['musclem.app', t('imgFoot')] };
+  const p = PALETTES[bg] || PALETTES.dark, green = heatColor(p, 1);
+  const base = { format, bg, lang: locale(), views: [t('viewFront'), t('viewBack')], foot: ['musclem.app', t('imgFoot')] };
   if (kind === 'session') {
     const s = state.sessions.find(x => x.id === id);
     if (!s) return null;
@@ -311,7 +311,7 @@ function shareSpec(kind, id, format) {
 function openShare(kind, id) {
   if (kind === 'session' && !state.sessions.some(x => x.id === id)) return;
   if (ui.sheet) closeSheet();
-  ui.share = { kind, id: id || null, format: ui.shareFmt || 'story', back: ui.overlay === 'workout' && draft ? 'workout' : null, tok: 0 };
+  ui.share = { kind, id: id || null, format: ui.shareFmt || 'story', bg: ui.shareBg || themeName(), back: ui.overlay === 'workout' && draft ? 'workout' : null, tok: 0 };
   ui.overlay = 'share'; document.body.classList.add('locked');
   makeShare();
 }
@@ -321,7 +321,7 @@ async function makeShare() {
   sh.url = null; sh.file = null; sh.err = false;
   renderOverlay();
   try {
-    const blob = await drawImage(shareSpec(sh.kind, sh.id, sh.format));
+    const blob = await drawImage(shareSpec(sh.kind, sh.id, sh.format, sh.bg));
     if (ui.share !== sh || sh.tok !== tok) return;
     const day = new Date(sh.kind === 'session' ? state.sessions.find(x => x.id === sh.id).datetime : Date.now());
     const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
@@ -345,9 +345,10 @@ function shareHTML() {
   const size = `width:min(100%, calc(min(58vh, 560px) * ${(W / H).toFixed(4)}));aspect-ratio:${W} / ${H}`;
   const prev = sh.url
     ? `<img class="shimg" src="${sh.url}" alt="${esc(t('sharePreview'))}" style="${size}">`
-    : `<div class="shimg wait" style="${size}"><span>${esc(t(sh.err ? 'shareError' : 'shareMaking'))}</span></div>`;
+    : `<div class="shimg wait ${sh.bg}" style="${size}"><span>${esc(t(sh.err ? 'shareError' : 'shareMaking'))}</span></div>`;
   const can = sh.file ? canShareFile(sh.file) : !!(navigator.share && navigator.canShare);
-  const fmt = seg('sharefmt', sh.format, [{ v: 'story', html: esc(t('shareStory')) }, { v: 'post', html: esc(t('sharePost')) }], 'c2');
+  const fmt = seg('sharefmt', sh.format, [{ v: 'story', html: esc(t('shareStory')) }, { v: 'post', html: esc(t('sharePost')) }], 'c2')
+    + seg('sharebg', sh.bg, [{ v: 'dark', html: esc(t('shareBgDark')) }, { v: 'light', html: esc(t('shareBgLight')) }], 'c2');
   return `<div class="ohdr"><button class="iconbtn" data-act="sharex" aria-label="${esc(t('back'))}">${I.back}</button><h1>${esc(t(sh.kind === 'session' ? 'shareTitleSession' : 'shareTitleMap'))}</h1><span></span></div>
     <div class="scroll"><div class="shwrap">${fmt}<div class="shprev">${prev}</div><p class="note">${esc(t(can ? 'shareNote' : 'shareNoteSave'))}</p></div></div>
     <div class="ofoot"><div class="in"><button class="btn" data-act="sharego"${sh.file ? '' : ' disabled'}>${can ? I.share : I.dl}${esc(t(can ? 'shareBtn' : 'shareSave'))}</button></div></div>`;
@@ -1343,13 +1344,14 @@ document.addEventListener('click', e => {
     case 'newsshare': updateSettings({ news: NEWS }); render(); openShare('state'); break;
     case 'share': openShare(d.k, d.id); break;
     case 'sharefmt': if (ui.share && ui.share.format !== d.v) { ui.share.format = ui.shareFmt = d.v; makeShare(); } break;
+    case 'sharebg': if (ui.share && ui.share.bg !== d.v) { ui.share.bg = ui.shareBg = d.v; makeShare(); } break;
     case 'sharex': closeShare(); break;
     case 'sharego': {
       const sh = ui.share; if (!sh || !sh.file) break;
       // appelé tout de suite (pas d'attente avant) : Safari exige que le partage suive le toucher
       shareOrSave(sh.file).then(r => {
         if (r === 'saved') toast(t('shareSaved'));
-        if (r !== 'cancel') trackEvent('partage', { vue: sh.kind === 'session' ? 'seance' : 'carte', format: sh.format });
+        if (r !== 'cancel') trackEvent('partage', { vue: sh.kind === 'session' ? 'seance' : 'carte', format: sh.format, fond: sh.bg === 'light' ? 'blanc' : 'noir' });
       });
       break;
     }
