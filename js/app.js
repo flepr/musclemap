@@ -12,7 +12,7 @@ import * as NF from './notify.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.2';
@@ -1181,7 +1181,7 @@ function doneHTML() {
   const c = plateInk(), q = { ...pal(), gap: c.halo, flash: c.ink };
   // première séance : le reste du corps est neutre, pas rouge
   const fill = first ? m => after[m].state === 'recover' ? heatColor(q, 1) : isTracked(m) ? q.steel : q.off : mapFill(after, q);
-  return `<div class="scroll"><div class="done"><h1>${esc(title)}</h1><p>${esc(sub)}</p>
+  return `<div class="scroll"><div class="wdone"><h1>${esc(title)}</h1><p>${esc(sub)}</p>
       <button class="dbody${ui.done.still ? ' still' : ''}" data-act="replay" aria-label="${esc(t('doneReplay'))}">${bodyPair(fill, q, { anim: anim(q) })}</button></div></div>
     <div class="ofoot plainf"><div class="in"><div class="two"><button class="btn line" data-act="share" data-k="session" data-id="${esc(session.id)}">${I.share}${esc(t('shareShort'))}</button><button class="btn plain" data-act="donemap">${esc(t('doneMap'))}</button></div>
       <button class="flink" data-act="donereopen">${esc(t('doneReopen'))}</button></div></div>`;

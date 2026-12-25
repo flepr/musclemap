@@ -547,9 +547,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .two .btn { font-size: 16px; }
 .plainf .flink { align-self: center; color: var(--muted); }
 /* fin de séance */
-.done { max-width: 560px; margin: 0 auto; padding: calc(30px + env(safe-area-inset-top)) 20px 0; }
-.done h1 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 46px; line-height: .94; text-transform: uppercase; text-wrap: balance; }
-.done p { margin: 10px 0 0; font-size: 16px; color: var(--ink-2); }
+.wdone { max-width: 560px; margin: 0 auto; padding: calc(30px + env(safe-area-inset-top)) 20px 0; }
+.wdone h1 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 46px; line-height: .94; text-transform: uppercase; text-wrap: balance; }
+.wdone p { margin: 10px 0 0; font-size: 16px; color: var(--ink-2); }
 .dbody { display: block; margin: 26px -20px 0; width: calc(100% + 40px); }
 .dbody .body { display: block; margin: 0 auto; width: min(100vw, 440px); height: auto; max-height: 56vh; }
 .was, .flash { opacity: 0; pointer-events: none; }
@@ -587,4 +587,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .ntxt b { display: block; font-size: 17px; font-weight: 600; line-height: 1.2; } .ntxt span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
 .nb rect { fill: var(--tgt); } .ng { fill: var(--rec); } .nl { stroke: var(--ink); stroke-width: 2; fill: none; } .n0 { fill: var(--c0); } .n1 { fill: var(--c1); } .n2 { fill: var(--c2); }
 .nmore { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; color: var(--muted); } .nmore b { display: block; color: var(--ink-2); font-weight: 600; }
-@media (max-width: 350px) { .rlist { --n: 104px; } .mtitle .h1 { font-size: 30px; } .done h1 { font-size: 38px; } .reg thead td { width: 96px; } }
+@media (max-width: 350px) { .rlist { --n: 104px; } .mtitle .h1 { font-size: 30px; } .wdone h1 { font-size: 38px; } .reg thead td { width: 96px; } }
