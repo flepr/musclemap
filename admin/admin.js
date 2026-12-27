@@ -1,7 +1,7 @@
 /* MuscleMap Admin — tableau de bord réservé à l'administrateur.
    Connexion Microsoft par Supabase ; les données viennent uniquement des fonctions admin_* de la base,
    qui vérifient côté serveur que le compte connecté est administrateur (private.admins).
-   Par compte : identité, dates, nombre de séances. Jamais le contenu des séances d'une personne. */
+   Par compte : identité, dates, nombre de séances et date de la dernière. Jamais le contenu des séances d'une personne. */
 import { AuthClient } from '../js/vendor/supabase-auth.js';
 import { MUSCLES } from '../js/data.js';
 
@@ -9,7 +9,7 @@ const SB = {
   url: 'https://bruthjsnwwbhqfowberc.supabase.co',
   key: 'sb_publishable_NCduKQKzBzS_yeaWXY8LBg__APFrYJL',
 };
-const VERSION = '1.0.2';   // version de MuscleMap Admin (même règle que l'app : accord de Fabien avant de changer le 1er ou le 2e niveau)
+const VERSION = '1.0.3';   // version de MuscleMap Admin (même règle que l'app : accord de Fabien avant de changer le 1er ou le 2e niveau)
 const UMAMI = 'https://cloud.umami.is/';
 const here = () => location.origin + location.pathname.replace(/index\.html$/, '');
 
@@ -189,7 +189,7 @@ function render() {
         <span>${u.provider === 'azure' ? 'Microsoft' : u.provider === 'google' ? 'Google' : esc(u.provider || '—')}</span>
         <span>inscrit le ${esc(fmtDate(u.created_at))}</span>
         <span>ouverture ${esc(ago(u.last_open))}</span>
-        <span>${nf(u.sessions)} séance${u.sessions > 1 ? 's' : ''}</span>
+        <span>${nf(u.sessions)} séance${u.sessions > 1 ? 's' : ''}${u.last_session ? ` · dernière le ${esc(fmtDate(u.last_session))}` : ''}</span>
         ${u.migrated ? '<span class="badge">repris</span>' : ''}
       </div>
     </div>`).join('')}
