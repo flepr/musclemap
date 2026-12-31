@@ -13,7 +13,7 @@ import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.2';
+const VERSION = '3.3.3';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.3';
@@ -311,7 +311,7 @@ function newsCard() {
     <p class="nmore"><b>${esc(t('n32more'))}</b> ${esc(t('n33list'))}</p>
   </section>`;
 }
-const moveLook = () => ({ theme: themeName(), sex: state.settings.body === 'f' ? 'f' : 'm' });
+const moveLook = () => ({ theme: themeName(), sex: state.settings.body === 'f' ? 'f' : 'm', on: [1, 3, 5].map(i => parseInt(pal().sel.slice(i, i + 2), 16)) });
 const moveIcons = () => ({ play: I.play, pause: I.pause, playLabel: t('mvPlay'), pauseLabel: t('mvPause') });
 function mountNews() { const h = $('.nmove'); if (h) mountMove(h, ui.newsMv || (ui.newsMv = moveState(NEWS_MOVE)), EX_BY_ID[NEWS_MOVE].m, moveLook, moveIcons()); }
 
@@ -716,7 +716,7 @@ function pickResults(query) {
   const exHtml = r.ex.map(x => {
     const ms = exPickMuscles(x), on = ms.every(m => sel.has(m));
     const gs = exGroups(x).map((it, i) => i ? low(gName(it.group)) : gName(it.group)).join(' · ');
-    return `<button class="lrow exrow qrow" ${on ? 'disabled' : `data-act="qex" data-id="${x.id}"`}><span class="tmain"><b>${esc(exName(x))}</b><span>${esc(gs)}<em> · ${esc(exEq(x))}</em></span></span>${on ? `<span class="qdone">${I.check}${esc(t('qAllIn'))}</span>` : `<span class="qadd" aria-hidden="true">${I.plus.replace('width="28" height="28"', 'width="18" height="18"')}</span>`}</button>`;
+    return `<button class="lrow exrow qrow" ${on ? 'disabled' : `data-act="qex" data-id="${x.id}"`}><span class="tmain"><b>${esc(exName(x))}</b><span>${esc(gs)}<em> · ${esc(exEq(x))}</em></span></span>${on ? `<span class="qdone${ms.every(isAdded) ? '' : ' new'}">${I.check}${esc(t('qAllIn'))}</span>` : `<span class="qadd" aria-hidden="true">${I.plus.replace('width="28" height="28"', 'width="18" height="18"')}</span>`}</button>`;
   }).join('');
   let mHtml = '';
   for (const g of Object.keys(GROUPS)) {
@@ -724,7 +724,7 @@ function pickResults(query) {
     if (!ms.length) continue;
     if (r.groups.includes(g) && GROUPS[g].muscles.length > 1) {
       const box = groupBox(g);
-      mHtml += `<button class="lrow exm pick qrow" data-act="qg" data-g="${g}" role="checkbox" aria-checked="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}"><span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span><span class="tmain"><b>${esc(gName(g))}</b><span>${esc(t('qWholeGroup', { n: GROUPS[g].muscles.length }))}</span></span></button>`;
+      mHtml += `<button class="lrow exm pick qrow" data-act="qg" data-g="${g}" role="checkbox" aria-checked="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}"><span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? (groupAdded(g) ? ' mid done' : ' mid') : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span><span class="tmain"><b>${esc(gName(g))}</b><span>${esc(t('qWholeGroup', { n: GROUPS[g].muscles.length }))}</span></span></button>`;
     }
     mHtml += ms.map(m => `<button class="lrow exm pick qrow${isTracked(m) ? '' : ' off'}" data-act="qm" data-m="${m}" role="checkbox" aria-checked="${sel.has(m)}">${sheetBox(sel.has(m), isAdded(m))}<span class="tmain"><b>${esc(mName(m))}</b><span>${esc(gName(g))}${isTracked(m) ? '' : ' · ' + esc(t('notTracked'))}</span></span></button>`).join('');
   }
@@ -795,8 +795,8 @@ function exercisesFor(g) {
 function openEx(id, from) { if (!EX_BY_ID[id]) return; ui.sheet = { ex: id, from: from || null, sel: exPreselect(EX_BY_ID[id]) }; document.body.classList.add('locked'); renderSheet(); const sc = $('#sheet .scroll'); if (sc) sc.scrollTop = 0; }
 function renderExSheet() {
   const x = EX_BY_ID[ui.sheet.ex], p = pal(), from = ui.sheet.from, mv = hasMove(x.id);
-  const set = new Set(x.m);
-  const fig = bodyPair(m => set.has(m) ? p.sel : isTracked(m) ? p.dim : p.off, p, { label: exName(x) });
+  const set = new Set(x.m), added = inSession();
+  const fig = bodyPair(m => set.has(m) ? (added.has(m) ? heatColor(p, 1) : p.sel) : isTracked(m) ? p.dim : p.off, p, { label: exName(x) });
   const done = inSession(), sel = ui.sheet.sel || (ui.sheet.sel = exPreselect(x));
   const units = [];
   for (const it of exGroups(x)) {
@@ -1075,8 +1075,10 @@ function openWorkout(session, preselect) {
   document.body.classList.add('locked');
   renderOverlay();
 }
-/* déjà ajouté à la séance en cours (vert), par opposition à « coché, pas encore ajouté » (blanc, ou noir en thème clair) */
-const isAdded = m => !!(draft && draft.live && draft.base.has(m) && draft.sel.has(m));
+/* déjà enregistré dans la séance ouverte, en cours ou passée (vert normal), par opposition à « coché, pas encore enregistré »
+   (vert vif, ou vert foncé en thème clair) */
+const isSaved = m => !!(draft && draft.id && draft.base.has(m));
+const isAdded = m => isSaved(m) && draft.sel.has(m);
 const groupAdded = g => GROUPS[g].muscles.filter(m => draft.sel.has(m)).every(isAdded);
 function groupBox(g) {
   const tm = trackedMuscles(g), all = GROUPS[g].muscles;
@@ -1109,7 +1111,7 @@ function wGroup(g, states) {
     const stTxt = !tr ? t('notTracked') : rel(st, last[m]);
     return `<button class="mrow${tr ? '' : ' off'}" data-act="tm" data-m="${m}" aria-pressed="${on}"><span class="box sm${isAdded(m) ? ' on done' : on ? ' on' : ''}">${on ? I.check : ''}</span><span class="mtxt"><b>${esc(mName(m))}</b><span>${esc(L(MUSCLES[m], 'sci'))}</span></span><span class="mst ${cls}">${esc(stTxt)}</span></button>`;
   }).join('');
-  const boxHtml = `<span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span>`;
+  const boxHtml = `<span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? (groupAdded(g) ? ' mid done' : ' mid') : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span>`;
   return `<div class="gcard"><div class="grow">
     <button class="gbox" data-act="tg" data-g="${g}" aria-pressed="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}" aria-label="${esc(t('wholeGroup', { g: gName(g) }))}">${boxHtml}</button>
     <button class="gtxt" data-act="exp" data-g="${g}" aria-expanded="${open}"><b>${esc(gName(g))}</b><span>${meta}</span></button>
@@ -1130,8 +1132,8 @@ function workoutHTML() {
     if (!gs.length) continue;
     groupsHtml += `<div class="sect" style="padding:6px 4px 0">${esc(fName(f.id))}</div>` + gs.map(g => wGroup(g, states)).join('');
   }
-  // séance en cours : les muscles déjà ajoutés sont en vert (mode daltonien : bleu), ceux qu'on vient de cocher en blanc (noir en thème clair)
-  const isDone = m => draft.live && draft.base.has(m);
+  // muscles déjà enregistrés en vert normal, ceux qu'on vient de cocher en vert vif (foncé en thème clair) ; mode daltonien : deux bleus
+  const isDone = isSaved;
   const fill = q => m => draft.sel.has(m) ? (isDone(m) ? heatColor(q, 1) : q.sel) : isTracked(m) ? q.dim : q.off;
   // noms des groupes musculaires cochés, sur le corps (✓ = nouveau)
   const labels = Object.keys(GROUPS).map(g => { const ms = GROUPS[g].muscles.filter(m => draft.sel.has(m)); return ms.length && { group: g, muscles: ms, label: (ms.some(m => !isDone(m)) ? '✓ ' : '') + plateName(g, ms), days: '' }; }).filter(Boolean);
@@ -1146,7 +1148,7 @@ function workoutHTML() {
   else if (draft.live && !pending) foot = `<button class="btn" data-act="finishworkout">${check}${esc(t('finishWorkout'))}</button>`;
   else if (!nm) foot = `<p class="fhint">${esc(t(byGroup ? 'counterNoneG' : 'counterNone'))}</p><p class="note autonote">${esc(t('autoNote'))}</p>`;
   else foot = `${line}<div class="fbtns"><button class="btn" data-act="saveworkout">${esc(t('addToWorkout'))}</button><button class="btn side" data-act="finishworkout">${esc(t('addFinish'))}</button></div>`;
-  const cbl = p.cb && nm ? `<div class="legend"><span><i class="sw picked"></i>${esc(t('pickedNew'))}</span>${draft.live ? `<span><i class="sw rec"></i>${esc(t('pickedDone'))}</span>` : ''}</div>` : '';
+  const cbl = p.cb && nm ? `<div class="legend"><span><i class="sw picked"></i>${esc(t('pickedNew'))}</span>${draft.id ? `<span><i class="sw rec"></i>${esc(t('pickedDone'))}</span>` : ''}</div>` : '';
   return `<div class="ohdr"><button class="iconbtn" data-act="closeov" aria-label="${esc(t('close'))}">${I.x}</button><h1>${esc(draft.live ? t('liveTitle') : draft.id ? t('editWorkout') : t('newWorkout'))}</h1>${draft.id && draft.original && knownMuscles(draft.original.muscles).length ? `<button class="iconbtn" data-act="share" data-k="session" data-id="${esc(draft.id)}" aria-label="${esc(t('shareSession'))}">${I.share.replace('width="20" height="20"', 'width="22" height="22"')}</button>` : '<span></span>'}</div>
     <div class="scroll"><div class="olist">
       <div class="when">${draft.live
@@ -1211,7 +1213,7 @@ function doneHTML() {
   const title = n ? tc2('doneTurn', n, first) : t('doneFlat');
   const worked = total === 1 ? t('doneWorked1') : t('doneWorked', { m: t('counterM', { n: total }) });
   const sub = first ? t('doneFirst') : was > left ? (left ? t('doneLeft', { a: was, b: left }) : was === 1 ? t('doneLeft1') : t('doneLeft0', { a: was })) : worked;
-  const c = plateInk(), q = { ...pal(), gap: c.halo, flash: c.ink };
+  const c = plateInk(), q = { ...pal(), gap: c.halo, flash: pal().sel };
   // première séance : le reste du corps est neutre, pas rouge
   const fill = first ? m => after[m].state === 'recover' ? heatColor(q, 1) : isTracked(m) ? q.steel : q.off : mapFill(after, q);
   return `<div class="scroll"><div class="wdone"><h1>${esc(title)}</h1><p>${esc(sub)}</p>

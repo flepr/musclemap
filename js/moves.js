@@ -121,8 +121,8 @@ function hull(cs) {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 export const THEMES = {
-  dark: { bg: '#0e0f11', gap: '#0e0f11', body: [98, 105, 115], mus: [122, 130, 141], on: [246, 243, 238], head: [112, 119, 129], hair: [70, 75, 84], shoe: [150, 156, 165], steel: '#c3c8cf', frame: '#4a515b', frame2: '#5d656f', pad: '#33383f', padL: '#6d7580', plate: '#363b43', plateL: '#8b929d', floor: 'rgba(255,255,255,.055)', cable: '#c9ccd1', move: '#e8a33a', thumb: 'rgb(170,177,187)' },
-  light: { bg: '#f3f1ed', gap: '#ffffff', body: [178, 184, 192], mus: [196, 201, 208], on: [23, 25, 28], head: [166, 172, 181], hair: [120, 126, 135], shoe: [128, 134, 143], steel: '#6d747e', frame: '#c3beb5', frame2: '#aaa59b', pad: '#8b8f96', padL: '#5d636b', plate: '#4a4f57', plateL: '#2b2f35', floor: 'rgba(23,25,28,.07)', cable: '#3c4148', move: '#b06f0a', thumb: 'rgb(120,127,137)' },
+  dark: { bg: '#0e0f11', gap: '#0e0f11', body: [98, 105, 115], mus: [122, 130, 141], on: [69, 255, 148], head: [112, 119, 129], hair: [70, 75, 84], shoe: [150, 156, 165], steel: '#c3c8cf', frame: '#4a515b', frame2: '#5d656f', pad: '#33383f', padL: '#6d7580', plate: '#363b43', plateL: '#8b929d', floor: 'rgba(255,255,255,.055)', cable: '#c9ccd1', move: '#e8a33a', thumb: 'rgb(170,177,187)' },
+  light: { bg: '#f3f1ed', gap: '#ffffff', body: [178, 184, 192], mus: [196, 201, 208], on: [10, 82, 41], head: [166, 172, 181], hair: [120, 126, 135], shoe: [128, 134, 143], steel: '#6d747e', frame: '#c3beb5', frame2: '#aaa59b', pad: '#8b8f96', padL: '#5d636b', plate: '#4a4f57', plateL: '#2b2f35', floor: 'rgba(23,25,28,.07)', cable: '#3c4148', move: '#b06f0a', thumb: 'rgb(120,127,137)' },
 };
 const css = (c, k = 1) => `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(',')})`;
 const near = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -168,8 +168,8 @@ export function bounds(ex, cam, sex) {
   if (ex.floor !== false) { const f = ex.floorAt || [0, 0, 0], [rx, rz] = ex.floorR || [62, 46]; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; inc([f[0] + rx * Math.cos(a), 0, rz * Math.sin(a)], 0); } }
   return { x0, x1, y0, y1 };
 }
-export function draw(ctx, W, H, ex, t, { theme = 'dark', sex = 'm', yaw = ex.yaw, pitch = ex.pitch ?? 10, fit = null, ghost = false, clear = true } = {}) {
-  const C = THEMES[theme], cam = camera(yaw, pitch), bb = fit || bounds(ex, cam, sex), pd = 14;
+export function draw(ctx, W, H, ex, t, { theme = 'dark', sex = 'm', yaw = ex.yaw, pitch = ex.pitch ?? 10, fit = null, ghost = false, clear = true, on: onColor = null } = {}) {
+  const C = onColor ? { ...THEMES[theme], on: onColor } : THEMES[theme], cam = camera(yaw, pitch), bb = fit || bounds(ex, cam, sex), pd = 14;
   const k = Math.min((W - 2 * pd) / (bb.x1 - bb.x0), (H - 2 * pd) / (bb.y1 - bb.y0)), ox = W / 2 - k * (bb.x0 + bb.x1) / 2, oy = H / 2 - k * (bb.y0 + bb.y1) / 2;
   const pr = a => { const q = cam.p(a); return [ox + q[0] * k, oy + q[1] * k, q[2]]; };
   const poly = h => { ctx.beginPath(); h.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };

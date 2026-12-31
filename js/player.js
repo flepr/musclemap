@@ -21,7 +21,7 @@ function progress(ex, clock) {
   return s < rest ? 0 : s < rest + go ? ease((s - rest) / go) : s < rest + go + top ? 1 : 1 - ease((s - rest - go - top) / back);
 }
 
-/* host : élément qui contient canvas.mvc, button.mvplay et deux button.cue ; look() → { theme, sex } ; on : muscles principaux */
+/* host : élément qui contient canvas.mvc, button.mvplay et deux button.cue ; look() → { theme, sex, on : couleur des muscles visés [r, v, b] } ; on : muscles principaux */
 export function mountMove(host, st, on, look, icons) {
   const cv = host.querySelector('canvas'), btn = host.querySelector('.mvplay'), cues = [...host.querySelectorAll('.cue')];
   if (!cv) return;
@@ -40,9 +40,9 @@ export function mountMove(host, st, on, look, icons) {
     if (!cv.isConnected) return;
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (st.play) st.clock += dt;
     if (cv.clientWidth !== Math.round(W)) size();
-    const { theme, sex } = look(), k = sex + st.yaw, t = st.play ? progress(ex, st.clock) : st.hold ?? 0;
+    const { theme, sex, on: onColor } = look(), k = sex + st.yaw, t = st.play ? progress(ex, st.clock) : st.hold ?? 0;
     if (k !== key) { fit = bounds(ex, camera(st.yaw, ex.pitch ?? 10), sex); key = k; }
-    if (W) { ctx.clearRect(0, 0, W, H); draw(ctx, W, H, ex, t, { theme, sex, yaw: st.yaw, fit, clear: false }); }
+    if (W) { ctx.clearRect(0, 0, W, H); draw(ctx, W, H, ex, t, { theme, sex, yaw: st.yaw, fit, clear: false, on: onColor }); }
     const c = ex.cue ? ex.cue(t) : t < .5 ? 0 : 1; if (c !== shown) { shown = c; cues.forEach((el, i) => el.classList.toggle('now', i === c)); }
     requestAnimationFrame(frame);
   };

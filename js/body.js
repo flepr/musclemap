@@ -154,17 +154,18 @@ for (const k of ['m', 'f'])
         o[key] = o[key] ? [Math.min(o[key][0], y), Math.max(o[key][1], y)] : [y, y];
       }
 
-/* sel : muscle coché pendant la saisie ou visé par un exercice. Neutre (blanc, ou noir en thème clair) et jamais rouge :
-   le rouge ne veut dire que « à travailler » (v3.2.2) */
+/* sel : muscle coché mais pas encore enregistré, ou visé par un exercice. Vert vif en thème sombre, vert foncé en thème clair
+   (v3.3.3) : ce qui ressort le plus du fond. Une fois enregistré, le muscle prend le vert normal (heat). Jamais rouge :
+   le rouge ne veut dire que « à travailler » (v3.2.2). Mêmes valeurs dans app.css (--pick) et moves.js (THEMES.on). */
 export const PALETTES = {
   dark: {
     base: '#22252a', deco: '#2d3137', gap: '#16181b', steel: '#454a52', dim: '#33373d', detail: '#0e0f11',
-    heat: [52, 178, 106], target: '#d42a1c', sel: '#f1eee8', off: '#2d3137',
+    heat: [52, 178, 106], target: '#d42a1c', sel: '#45ff94', off: '#2d3137',
     tones: ['#e8a33a', '#6f9ce8', '#b08ae0', '#d9cdb8'], hi: .16, lo: .30,
   },
   light: {
     base: '#d9d6d0', deco: '#cdcac4', gap: '#ffffff', steel: '#b3b8bf', dim: '#c9ccd1', detail: '#8d9198',
-    heat: [33, 145, 80], target: '#c8231a', sel: '#17191c', off: '#d3d0ca',
+    heat: [33, 145, 80], target: '#c8231a', sel: '#0a5229', off: '#d3d0ca',
     tones: ['#d48a16', '#3f6fcf', '#8a5cc4', '#9c8f7a'], hi: .22, lo: .16,
   },
 };
@@ -174,9 +175,9 @@ export const PALETTES = {
    À travailler = hachures ('@t'), en récup = couleur pleine, prêt = contour seul ('@o'). Aplats sans ombrage : un statut = un seul aspect.
    Les nuances (tones) qui distinguent les muscles d'un groupe vont du clair au foncé, sans reprendre les couleurs des statuts. */
 const CB = {
-  dark: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#f1eee8', solid: '#1b6ca8', hatch: '#ffcc4d', hatch2: '#0e0f11', out: '#8d939b', hollow: '#16181b',
+  dark: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#8cc8f2', solid: '#1b6ca8', hatch: '#ffcc4d', hatch2: '#0e0f11', out: '#8d939b', hollow: '#16181b',
     tones: ['#f7f4ee', '#c39fe0', '#8a62ad', '#4e3568'] },
-  light: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#17191c', solid: '#08284d', hatch: '#c46a00', hatch2: '#ffffff', out: '#6b7179', hollow: '#f8f7f4',
+  light: { cb: true, target: '@t', steel: '@o', dim: '@o', sel: '#3f8fd6', solid: '#08284d', hatch: '#c46a00', hatch2: '#ffffff', out: '#6b7179', hollow: '#f8f7f4',
     tones: ['#2f1a47', '#6d4694', '#a27fc6', '#d9c6ea'] },
 };
 export const palette = (theme, cb) => cb ? { ...PALETTES[theme], ...CB[theme] } : PALETTES[theme];
