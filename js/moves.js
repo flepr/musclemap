@@ -19,8 +19,9 @@ function ik(A, T, l1, l2, pole) {
 export function solve(P, sex = 'm') {
   const b = B[sex], S = {}; S.b = b;
   const fr = deg => { const r = rad(deg); return { u: [Math.sin(r), Math.cos(r), 0], f: [Math.cos(r), -Math.sin(r), 0], s: [0, 0, 1] }; };
+  const tp = F => { const a = rad(P.tip || 0), c = Math.cos(a), n = Math.sin(a); return a ? { f: F.f, u: add(mul(F.u, c), F.s, n), s: add(mul(F.s, c), F.u, -n) } : F; }; // tip : buste penché sur le côté, + vers la droite
   const pf = S.pf = fr(P.tilt ?? P.lean), tw = (F, d) => { const c = Math.cos(rad(d)), n = Math.sin(rad(d)); return d ? { u: F.u, f: add(mul(F.f, c), F.s, n), s: add(mul(F.s, c), F.f, -n) } : F; },
-    cf = S.cf = tw(fr(P.lean), P.twist || 0), hf = S.hf = tw(fr(P.head ?? P.lean * .6), P.turn ?? P.twist ?? 0); // twist : rotation du buste, + vers la droite
+    cf = S.cf = tp(tw(fr(P.lean), P.twist || 0)), hf = S.hf = tp(tw(fr(P.head ?? P.lean * .6), P.turn ?? P.twist ?? 0)); // twist : rotation du buste, + vers la droite
   S.pel = [P.hip[0], P.hip[1], P.hip[2] || 0]; S.waist = add(S.pel, pf.u, 17);
   S.at = (o, F, x, y, z) => add(add(add(o, F.f, x), F.u, y), F.s, z);
   S.neck = add(S.waist, cf.u, 37); S.headC = add(add(S.neck, hf.u, 13), hf.f, 2);
@@ -33,7 +34,9 @@ export function solve(P, sex = 'm') {
     const arm = ik(A, hand, L.ua, L.fa, mz(g('elbow')));
     const Hp = S.at(S.pel, pf, 0, 0, b.hip * sg), ft = mz(g('foot')), leg = ik(Hp, ft, L.th, L.sh, mz(g('knee')));
     const toe = norm(mz(g('toe') || [1, -.12, .22]));
-    S.side[k] = { sg, A, E: arm.J, H: arm.T, ep: arm.p, Hp, K: leg.J, F: leg.T, kp: leg.p, toe };
+    // poignet : wrist en degrés, vers palm (vecteur) ; G = centre du poing
+    const wr = g('wrist'); let G = null; if (wr != null) { const f = norm(sub(arm.T, arm.J)), pm = mz(g('palm') || [0, 1, 0]), n = norm(sub(pm, mul(f, dot(pm, f)))); G = add(add(arm.T, f, 8.5 * Math.cos(rad(wr))), n, 8.5 * Math.sin(rad(wr))); }
+    S.side[k] = { sg, G, roll: g('roll') || 0, A, E: arm.J, H: arm.T, ep: arm.p, Hp, K: leg.J, F: leg.T, kp: leg.p, toe };
   }
   return S;
 }
@@ -47,7 +50,7 @@ export function mix(a, b, t) {
   } return o;
 }
 /* volumes : chaque partie = enveloppe de quelques sphères [centre, rayon] ; muscles = petites enveloppes posées dessus, avec une normale */
-function parts(S, sex) {
+function parts(S, sex, bun) {
   const { b, pel, waist, pf, cf, hf, at } = S, w = b.waist, c = b.chest, m = b.limb, out = [], P = (id, sp, mus = [], o = {}) => out.push({ id, sp, mus, ...o });
   const M = (id, sp, n, k = 0) => ({ id, sp, n, k });
   const X = (o, F, x, y, z, r) => [at(o, F, x, y, z), r];
@@ -71,7 +74,7 @@ function parts(S, sex) {
       M('lombaires', [X(waist, cf, -8.4, -1, 2.8 * s, 2.6), X(waist, cf, -9, 6, 2.4 * s, 2)], bk, 1)]; })]);
   P('neck', [X(waist, cf, -2, 30, 9 * c, 4.6), X(waist, cf, -2, 30, -9 * c, 4.6), X(waist, cf, -.5, 38, 0, 5.4 * m), [add(S.neck, hf.u, 5), 5.2 * m]], two(s => [M('trap_haut', [X(waist, cf, -5, 31, 9.5 * c * s, 3.2), X(waist, cf, -4, 38, 2.6 * s, 3)], norm(add(add(bk, cf.u, .8), mul(cf.s, s), .3)))]));
   P('head', [[add(S.headC, hf.u, 1.5), 9.3], [add(add(S.headC, hf.u, -6), hf.f, 2.4), 6.2], [add(add(S.headC, hf.u, -1), hf.f, 2.2), 8]], [], { head: true });
-  if (sex === 'f') P('hair', [[add(add(S.headC, hf.u, 2.6), hf.f, -2.6), 10.2], [add(add(S.headC, hf.u, -9), hf.f, -7), 7.4], [add(add(S.headC, hf.u, -19), hf.f, -7.5), 5.4]], [], { hair: true });
+  if (sex === 'f') P('hair', [[add(add(S.headC, hf.u, 2.6), hf.f, -2.6), 10.2], ...(bun ? [[add(add(S.headC, hf.u, 1), hf.f, -10), 6]] : [[add(add(S.headC, hf.u, -9), hf.f, -7), 7.4], [add(add(S.headC, hf.u, -19), hf.f, -7.5), 5.4]])], [], { hair: true });
   for (const k of ['r', 'l']) {
     const q = S.side[k], s = q.sg, ax = norm(sub(q.E, q.A)), bi = mul(q.ep, -1), al = (A, a, d, D, n, r, e = 0) => [add(add(add(A, a, d), n, D), [0, 0, s], e), r];
     const fx = norm(sub(q.H, q.E)), tx = norm(sub(q.K, q.Hp)), cx = norm(sub(q.F, q.K)), kb = mul(q.kp, -1);
@@ -85,8 +88,10 @@ function parts(S, sex) {
       M('tri_med', [on(q.A, ax, 22, q.ep, 2.6, aside, 0, 2 * m), on(q.A, ax, 26, q.ep, 2, aside, 0, 1.8 * m)], q.ep, .3),
       M('delt_post', [on(q.A, ax, -1, front, -4, lat, 1.6, 4 * m), on(q.A, ax, 9, front, -1.6, lat, 2.4, 2 * m)], norm(add(front, lat, -.5).map(v => -v)), 1), M('delt_ant', [on(q.A, ax, -1, front, 4, lat, 1.6, 4 * m), on(q.A, ax, 9, front, 1.6, lat, 2.4, 2 * m)], norm(add(front, lat, .5)), 1),
       M('delt_lat', [on(q.A, ax, -2, lat, 4, front, 0, 3.6 * m), on(q.A, ax, 5, lat, 4, front, 0, 3.4 * m), on(q.A, ax, 12, lat, 3, front, 0, 1.6 * m)], lat, 1.1)], { limb: k });
-    P('farm' + k, [[q.E, 4.3 * m], al(q.E, fx, 7, 0, bi, 4.7 * m), al(q.E, fx, 23, 0, bi, 2.9 * m)], [M('brachiorad', [on(q.E, fx, 1, bi, 1.6, aside, 2, 2.2 * m), on(q.E, fx, 14, bi, 1, aside, 1.4, 1.7 * m)], norm(add(bi, aside))), M('flech', [on(q.E, fx, 5, bi, 1.4, aside, -1.8, 2.8 * m), on(q.E, fx, 16, bi, .8, aside, -.8, 2 * m)], norm(add(bi, aside, -.6))), M('ext', [on(q.E, fx, 5, q.ep, 2, aside, .6, 2.6 * m), on(q.E, fx, 16, q.ep, 1, aside, .4, 1.8 * m)], q.ep)], { limb: k });
-    P('hand' + k, [[q.H, 3.9 * m], al(q.E, fx, 25, 0, bi, 3 * m)], [], { limb: k, hand: true });
+    // roll : avant-bras tourné (180 = paume vers le bas)
+    const ro = rad(q.roll), fb = add(mul(bi, Math.cos(ro)), aside, Math.sin(ro)), fa = add(mul(aside, Math.cos(ro)), bi, -Math.sin(ro)), fe = mul(fb, -1);
+    P('farm' + k, [[q.E, 4.3 * m], al(q.E, fx, 7, 0, bi, 4.7 * m), al(q.E, fx, 23, 0, bi, 2.9 * m)], [M('brachiorad', [on(q.E, fx, 1, fb, 1.6, fa, 2, 2.2 * m), on(q.E, fx, 14, fb, 1, fa, 1.4, 1.7 * m)], norm(add(fb, fa))), M('flech', [on(q.E, fx, 5, fb, 1.4, fa, -1.8, 2.8 * m), on(q.E, fx, 16, fb, .8, fa, -.8, 2 * m)], norm(add(fb, fa, -.6))), M('ext', [on(q.E, fx, 5, fe, 2, fa, .6, 2.6 * m), on(q.E, fx, 16, fe, 1, fa, .4, 1.8 * m)], fe)], { limb: k });
+    P('hand' + k, q.G ? [[q.G, 3.9 * m], [q.H, 3 * m]] : [[q.H, 3.9 * m], al(q.E, fx, 25, 0, bi, 3 * m)], [], { limb: k, hand: true });
     const tside = mul(cross(tx, q.kp), s), cside = mul(cross(cx, q.kp), s);
     P('thigh' + k, [[q.Hp, 9.6 * b.pel], al(q.Hp, tx, 14, 0, q.kp, 9.2 * b.pel), [q.K, 5.9 * m]], [
       M('fess_grand', [X(pel, pf, -6, 0, 10 * s, 6.4), on(q.Hp, tx, 7, kb, 6, tside, 2.6, 5)], norm(add(add(pbk, kb), tside, .9)), .4), M('fess_moy', [X(pel, pf, 0, 6, 12 * s, 4.4), X(pel, pf, -3, 2, 13 * s, 2.6)], norm(add(tside, pf.u, .2)), .5),
@@ -147,7 +152,7 @@ function turner(r) {
 }
 export function build(ex, t, sex) {
   const P = poseAt(ex, t); if (ex.fix) ex.fix(P, t);
-  const S = solve(P, sex), ps = parts(S, sex);
+  const S = solve(P, sex), ps = parts(S, sex, (ex.on || []).some(m => m.startsWith('trap'))); // cheveux relevés quand les trapèzes travaillent
   if (ex.rot) {
     const T = turner(ex.rot); for (const p of ps) { p.sp = p.sp.map(([c, r]) => [T.p(c), r]); for (const m of p.mus) { m.sp = m.sp.map(([c, r]) => [T.p(c), r]); m.n = T.n(m.n); } }
     for (const k of ['r', 'l']) for (const j of ['A', 'E', 'H', 'Hp', 'K', 'F']) S.side[k][j] = T.p(S.side[k][j]);
@@ -159,7 +164,7 @@ export function build(ex, t, sex) {
 const times = ex => ex.cycle ? [...new Set(ex.cycle.flatMap(c => [c[1], (c[1] + c[2]) / 2, c[2]]))] : ex.keys ? ex.keys.map(k => k[0]) : [0, .5, 1];
 export function bounds(ex, cam, sex) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const inc = (p, r) => { const q = cam.p(p); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); };
-  for (const t of times(ex)) { const { parts: ps, gear } = build(ex, t, sex); for (const p of ps) for (const [c, r] of p.sp) inc(c, r); for (const g of gear) { if (g.nofit) continue; if (g.sp) g.sp.forEach(([c, r]) => inc(c, r)); else if (g.o) inc(g.o, g.r); else { inc(g.a, g.r); inc(g.b, g.r); } } }
+  for (const t of times(ex)) { const { parts: ps, gear } = build(ex, t, sex); for (const p of ps) if (!ex.only || ex.only.includes(p.id)) for (const [c, r] of p.sp) inc(c, r); for (const g of gear) { if (g.nofit) continue; if (g.sp) g.sp.forEach(([c, r]) => inc(c, r)); else if (g.o) inc(g.o, g.r); else { inc(g.a, g.r); inc(g.b, g.r); } } }
   if (ex.floor !== false) { const f = ex.floorAt || [0, 0, 0], [rx, rz] = ex.floorR || [62, 46]; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; inc([f[0] + rx * Math.cos(a), 0, rz * Math.sin(a)], 0); } }
   return { x0, x1, y0, y1 };
 }
@@ -196,7 +201,7 @@ export function draw(ctx, W, H, ex, t, { theme = 'dark', sex = 'm', yaw = ex.yaw
     } else {
       const g = it.g;
       if (g.t === 'pad') { const h = hull(it.cs); poly(h); ctx.lineWidth = 2.4 * k * .5; ctx.strokeStyle = C[g.c + 'L'] || C.gap; ctx.stroke(); ctx.fillStyle = C[g.c]; ctx.fill(); }
-      else if (g.t === 'rod') { const a = pr(g.a), b = pr(g.b); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); if (g.c !== 'cable') { ctx.lineCap = g.n > 1 ? 'butt' : 'round'; ctx.lineWidth = 2 * g.r * k + 1.6; ctx.strokeStyle = C.gap; ctx.stroke(); } ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, 2 * g.r * k); ctx.strokeStyle = C[g.c] || g.c; ctx.stroke(); }
+      else if (g.t === 'rod') { const a = pr(g.a), b = pr(g.b); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); if (g.c !== 'cable' && g.r > 1.1) { ctx.lineCap = g.n > 1 ? 'butt' : 'round'; ctx.lineWidth = 2 * g.r * k + 1.6; ctx.strokeStyle = C.gap; ctx.stroke(); } ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, 2 * g.r * k); ctx.strokeStyle = C[g.c] || g.c; ctx.stroke(); }
       else { // disque : deux cercles projetés reliés
         if (ex.see && it.z > zM) ctx.globalAlpha = .22;
         const ga = ctx.globalAlpha;

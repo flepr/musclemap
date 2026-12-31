@@ -24,3 +24,23 @@ export const dbs = (S, ax, k = 1) => LR.flatMap(s => dumbbell(S.side[s].H, typeo
 export const bar = (S, half, r, k) => barbell(mid(S), half, r, k);
 /* pompes, planche : corps droit entre chevilles et épaules */
 export const line = (P, y, ankle = [-125, 17]) => { const a = Math.asin((y - ankle[1]) / 134), c = Math.cos(a), s = Math.sin(a); P.hip = [ankle[0] + 86 * c, ankle[1] + 86 * s]; P.lean = P.tilt = 90 - a * 180 / Math.PI; P.foot = [ankle[0], ankle[1], 8]; P.knee = [s, -c, 0]; P.toe = [.3, -1, 0]; };
+
+/* ---------- ajouts du lot 3 ---------- */
+export const unit = v => { const n = Math.hypot(...v) || 1; return v.map(c => c / n); };
+export const smooth = x => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+/* pointe des pieds sur un appui à la hauteur h ; ang > 0 : talon bas */
+export const toes = (P, h, x = 12) => { const c = Math.cos(R(P.ang)), s = Math.sin(R(P.ang)); P.toe = [c, s, .04]; P.foot = [x - 11 * c - 5 * s, h - 11 * s + 5 * c, 10]; };
+export const neutral = q => { const f = fore(q); return unit([-f[1], f[0], 0]); };
+export const mat = (x0, x1, z = 30) => pad([(x0 + x1) / 2, .6, 0], X, Y, Z, (x1 - x0) / 2, 1.6, z, 1.2, 'pad', -60);
+export const ball = (o, r, c = 'plate', k = 0) => pad(o, X, Y, Z, r, r, r, r - .05, c, k);
+/* mains près des tempes */
+export const temples = P => { const n = onBody(P, 54, 0), h = plus(plus(n, up(P.head), 13), fwd(P.head), 2); P.hand = [h[0], h[1], 11]; };
+/* barre guidée : deux montants, la barre ne bouge qu'à la verticale */
+export const smith = (h, top = 200, half = 96, r = 22.5) => [...barbell([h[0], h[1], 0], half, r), ...PM.flatMap(s => [...rod([h[0], 3, s * 60], [h[0], top, s * 60], 2.2, 'frame', 14, -2), ...rod([h[0] - 26, 3, s * 60], [h[0] + 26, 3, s * 60], 2.8, 'frame', 4), ...pad([h[0], h[1], s * 60], X, Y, Z, 4, 6, 4, 2, 'frame2', 1)]), ...rod([h[0], top, -60], [h[0], top, 60], 2.2, 'frame', 10)];
+/* bras de machine : du pivot aux poignées */
+export const lever = (S, piv, z = 40, inn = 20) => PM.flatMap(s => { const h = S.side[s > 0 ? 'r' : 'l'].H; return [...poly([[piv[0], piv[1], s * 12], [piv[0], piv[1], s * z], [h[0], h[1], s * z]], 2.4, 'frame2'), ...disc([piv[0], piv[1], s * z], Z, 5, 4, 'frame2'), ...rod([h[0], h[1], s * z], [h[0], h[1], s * inn], 1.7, 'steel', 3, 1)]; });
+export const arcHand = (P, t, piv, r, a0, a1, z) => { const a = R(a0 + (a1 - a0) * t); P.hand = [piv[0] + r * Math.cos(a), piv[1] + r * Math.sin(a), z]; };
+/* marche sur place : le sol recule sous les pieds. t : 1 par pas, le pied droit avance de 0 à 1, le gauche de 1 à 2 */
+export const stride = (P, t, h, lift, x0 = 0, z = 10) => { const n = Math.floor(t) % 2, s = t - Math.floor(t), one = (x, y) => { const p = Math.max(0, Math.min(1, (-x / h - .15) / .85)); return { foot: [x0 + x, 8 + y + 9 * p, z], toe: [1, -.12 - .9 * p, .08], knee: [1, -.8 * p, .08] }; }, sw = one(-h + 2 * h * s, lift * Math.sin(Math.PI * s)), st = one(h - 2 * h * s, 0); P.r = { ...P.r, ...(n ? st : sw) }; P.l = { ...P.l, ...(n ? sw : st) }; };
+export const marks = (d, step, z = 30, ex = 66) => [...Array(Math.ceil(2 * ex / step) + 1)].flatMap((_, i) => { const x = -ex + ((((i * step - d) % (2 * ex)) + 2 * ex) % (2 * ex)); return rod([x, .3, -z], [x, .3, z], .7, 'frame', 3, -80).map(g => ({ ...g, nofit: true })); });
+export const kettle = (o, d) => { const c = plus(o, d, 14); return [...ball(c, 9.5, 'plate', 1), ...PM.flatMap(s => rod(plus(o, [0, 0, s * 6]), plus(c, [0, 0, s * 6]), 1.6, 'steel', 1, 1)), ...rod(plus(o, [0, 0, -6]), plus(o, [0, 0, 6]), 1.6, 'steel', 1, 2)]; };

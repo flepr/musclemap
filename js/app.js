@@ -13,7 +13,7 @@ import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.1';
+const VERSION = '3.3.2';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.3';

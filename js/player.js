@@ -15,7 +15,7 @@ const ease = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
 /* temps → avancement 0..1 : pause au départ, aller, tenue, retour */
 function progress(ex, clock) {
   if (ex.cycle) { // [durée, t de départ, t d'arrivée] : aller et retour différents (Zottman, dead bug)
-    let s = clock % ex.cycle.reduce((n, c) => n + c[0], 0); for (const [d, a, b] of ex.cycle) { if (s < d) return a + (b - a) * ease(s / d); s -= d; } return 0;
+    let s = clock % ex.cycle.reduce((n, c) => n + c[0], 0); for (const [d, a, b, lin] of ex.cycle) { if (s < d) return a + (b - a) * (lin ? s / d : ease(s / d)); s -= d; } return 0;
   }
   const [go, top, back, rest] = ex.tempo, s = clock % (go + top + back + rest);
   return s < rest ? 0 : s < rest + go ? ease((s - rest) / go) : s < rest + go + top ? 1 : 1 - ease((s - rest - go - top) / back);

@@ -5,6 +5,8 @@
 import { rod, disc, pad, arrow, barbell, dumbbell } from './moves.js';
 import { FEET, INC, LIE, LR, PM, R, SIT, STAND, X, Y, Z, bar, cable, chair, dbs, flat, fore, fwd, line, mid, onBody, plus, poly, pulley, stack, up } from './moves-kit.js';
 import { MOVES2 } from './moves-data2.js';
+import { moves3 } from './moves-data3.js';
+import { moves4 } from './moves-data4.js';
 
 export const MOVES = {
   /* ---------- pectoraux ---------- */
@@ -135,7 +137,7 @@ export const MOVES = {
     fr: ['Dos calé, jambes presque tendues.', 'Laisse descendre le plateau, genoux vers la poitrine, puis pousse sans verrouiller les genoux.'], en: ['Back supported, legs almost straight.', 'Let the platform come down, knees towards your chest, then press without locking your knees.'],
     a: { hip: [0, 40], tilt: -58, lean: -48, head: -30, hand: [5, 29, 26], elbow: [-1, .1, .4], foot: [0, 0, 0], knee: [-.6, 1, .4], toe: [-.72, .7, .12] }, b: { hip: [0, 40], tilt: -58, lean: -48, head: -30, hand: [5, 29, 26], elbow: [-1, .1, .4], foot: [0, 0, 0], knee: [-.6, 1, .4], toe: [-.72, .7, .12] },
     fix(P, t) { const d = 82 - 34 * t, c = Math.SQRT1_2; P.foot = [d * c, 40 + d * c, 16]; P.d = d; },
-    gear(S, t, P) { const c = Math.SQRT1_2, d = [c, c, 0], n = [-c, c, 0], q = [(P.d + 9) * c, 40 + (P.d + 9) * c, 0], at = (o, a, b, z) => [o[0] + d[0] * a + n[0] * b, o[1] + d[1] * a + n[1] * b, z];
+    gear(S, t, P) { const c = Math.SQRT1_2, d = [c, c, 0], n = [-c, c, 0], q = [(P.d + 9 - (P.pn || 0)) * c, 40 + (P.d + 9 + (P.pn || 0)) * c, 0], at = (o, a, b, z) => [o[0] + d[0] * a + n[0] * b, o[1] + d[1] * a + n[1] * b, z];
       return [...pad([-30, 53, 0], up(-48), fwd(-48), Z, 34, 4, 17, 3, 'pad', -16), ...pad([6, 27, 0], [.97, .24, 0], [-.24, .97, 0], Z, 15, 4, 17, 3, 'pad', -12), ...rod([-46, 60, 0], [-46, 3, 0], 3, 'frame', 3, -18), ...rod([-46, 3, 0], [100, 3, 0], 3, 'frame', 8, -20),
         ...PM.flatMap(s => [...rod([18, 14, s * 27], [102, 98, s * 27], 2.6, 'frame', 8, -4), ...rod([102, 98, s * 27], [102, 3, s * 27], 2.6, 'frame', 5), ...rod([18, 14, s * 27], [18, 3, s * 27], 2.6, 'frame', 1)]), ...rod([102, 3, -27], [102, 3, 27], 2.6, 'frame', 4), ...rod([102, 98, -27], [102, 98, 27], 2.6, 'frame', 4),
         ...pad(q, d, n, Z, 2.4, 27, 25, 1.4, 'frame2', 2), ...PM.flatMap(s => [...rod(at(q, 24, -20, s * 27), at(q, 24, -20, s * 44), 1.8, 'steel', 2), ...disc(at(q, 24, -20, s * 35), Z, 17, 5), ...disc(at(q, 24, -20, s * 41), Z, 17, 5), ...rod(at(q, 2, -20, s * 24), at(q, 26, -20, s * 24), 2, 'frame2', 2)]), ...PM.flatMap(s => rod([5, 29, s * 22], [5, 29, s * 30], 1.5, 'steel', 1, 2))]; } },
@@ -218,3 +220,5 @@ export const MOVES = {
     gear(S, t) { const h = plus(mid(S), [3, 0, 0]); return [...stack(0, -122, t * .35, 205, 'x'), ...pad([0, 126, -114], X, Y, Z, 6, 7, 6, 2, 'frame2'), ...pulley([0, 126, -105], X), ...cable([0, 126, -103], h), ...rod(plus(h, [0, 0, -5]), plus(h, [0, 0, 5]), 2.2, 'steel', 1, 2)]; } },
   ...MOVES2,
 };
+/* lot 3 : beaucoup de variantes reprennent une posture des deux premiers lots */
+Object.assign(MOVES, moves3(MOVES), moves4(MOVES));
