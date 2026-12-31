@@ -593,3 +593,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .nb rect { fill: var(--tgt); } .ng { fill: var(--rec); } .nl { stroke: var(--ink); stroke-width: 2; fill: none; } .n0 { fill: var(--c0); } .n1 { fill: var(--c1); } .n2 { fill: var(--c2); }
 .nmore { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; color: var(--muted); } .nmore b { display: block; color: var(--ink-2); font-weight: 600; }
 @media (max-width: 350px) { .rlist { --n: 104px; } .mtitle .h1 { font-size: 30px; } .wdone h1 { font-size: 38px; } .reg thead td { width: 96px; } }
+
+/* exercice animé (v3.3) */
+.mvbox { position: relative; margin-top: 12px; background: var(--sunken); border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; }
+.mvc { display: block; width: 100%; height: min(300px, 38vh); touch-action: pan-y; cursor: grab; }
+.mvhint { position: absolute; left: 12px; bottom: 9px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.mvplay { position: absolute; right: 4px; bottom: 2px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.cue { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; min-height: 44px; padding: 8px 2px 4px; text-align: left; font-size: 15.5px; line-height: 1.4; color: var(--muted); transition: color .2s; }
+.cue b { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 16px 'Barlow Condensed', sans-serif; margin-top: -2px; }
+.cue.now { color: var(--ink); } .cue.now b { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.exmini { display: flex; justify-content: center; padding: 0 0 10px; } .exmini svg { width: auto; height: 150px; }

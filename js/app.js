@@ -9,10 +9,11 @@ import { initSync, syncNow, login, logout, reconnect, connected, available, last
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
 import * as NF from './notify.js';
+import { hasMove, moveCues, moveState, mountMove } from './player.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.2.2';
+const VERSION = '3.3.0';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.2';
@@ -34,6 +35,8 @@ const fName = f => FAMILIES.find(x => x.id === f)[lang()];
 
 /* ---------- icônes ---------- */
 const I = {
+  play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
+  pause: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg>',
   eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>',
   cloud: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H8a5 5 0 1 1 1.6-9.7A6 6 0 0 1 21 11.5 3.75 3.75 0 0 1 17.5 19z"/><path d="m9.5 13.5 2 2 3.5-3.5"/></svg>',
@@ -793,7 +796,7 @@ function exercisesFor(g) {
 }
 function openEx(id, from) { if (!EX_BY_ID[id]) return; ui.sheet = { ex: id, from: from || null, sel: exPreselect(EX_BY_ID[id]) }; document.body.classList.add('locked'); renderSheet(); const sc = $('#sheet .scroll'); if (sc) sc.scrollTop = 0; }
 function renderExSheet() {
-  const x = EX_BY_ID[ui.sheet.ex], p = pal(), from = ui.sheet.from;
+  const x = EX_BY_ID[ui.sheet.ex], p = pal(), from = ui.sheet.from, mv = hasMove(x.id);
   const set = new Set(x.m);
   const fig = bodyPair(m => set.has(m) ? p.sel : isTracked(m) ? p.dim : p.off, p, { label: exName(x) });
   const done = inSession(), sel = ui.sheet.sel || (ui.sheet.sel = exPreselect(x));
@@ -816,14 +819,22 @@ function renderExSheet() {
           <div style="flex:1;min-width:0"><h2 id="sh-t" class="exh">${esc(exName(x))}</h2><div class="note" style="padding:4px 0 0;font-size:14px">${esc(exOther(x))} · ${esc(exEq(x))}</div></div>
           <button class="iconbtn" data-act="closesheet" aria-label="${esc(t('close'))}" style="margin:-6px -8px 0 0;flex:none">${I.x}</button>
         </div>
-        <div class="figbox exfig">${fig}</div>
+        ${mv ? moveHTML(x) : `<div class="figbox exfig">${fig}</div>`}
         <h3 class="sect" style="padding:16px 2px 8px">${esc(t('exPrimary'))}</h3>
+        ${mv ? `<div class="exmini">${fig}</div>` : ''}
         <div class="col6">${rows}</div>
         ${x.n ? `<p class="exnote">${esc(L(x.n))}</p>` : ''}
         <p class="note" style="padding:12px 2px 4px">${esc(t('exPrimaryNote'))}</p>
       </div>
       ${sheetFoot()}
     </section></div>`;
+  if (mv) mountMove($('#sheet .move'), ui.sheet.mv || (ui.sheet.mv = moveState(x.id)), x.m, () => ({ theme: themeName(), sex: state.settings.body === 'f' ? 'f' : 'm' }), { play: I.play, pause: I.pause, playLabel: t('mvPlay'), pauseLabel: t('mvPause') });
+}
+/* Exercice animé (v3.3) : le mouvement, puis les deux consignes (toucher une consigne montre la position) */
+function moveHTML(x) {
+  const c = moveCues(x.id, lang());
+  return `<div class="move"><div class="mvbox"><canvas class="mvc" role="img" aria-label="${esc(exName(x) + '. ' + c.join(' '))}"></canvas><span class="mvhint" aria-hidden="true">${esc(t('mvHint'))}</span><button class="mvplay"></button></div>
+    ${c.map((s, i) => `<button class="cue"><b>${i + 1}</b><span>${esc(s)}</span></button>`).join('')}</div>`;
 }
 function exListHTML() {
   const g = ui.exGroup, eq = ui.exEq || 'all', q = (ui.exQ || '').trim();
