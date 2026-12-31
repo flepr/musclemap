@@ -61,7 +61,7 @@ function parts(S, sex) {
       M('pec_mil', [X(waist, cf, 9, 20, 4.2 * s, 2.8), X(waist, cf, 7, 22.5, 12.8 * c * s, 3)], pf2, .1),
       M('pec_haut', [X(waist, cf, 8.5, 25.5, 4.6 * s, 2.8), X(waist, cf, 6.5, 27, 12.6 * c * s, 2.8)], norm(add(pf2, cf.u, .3)), .2),
       M('abdos', [X(waist, cf, 8.5, 0, 3 * s, 3), X(waist, cf, 9.5, 10, 3.2 * s, 3)], cf.f),
-      M('obliques', [X(waist, cf, 4, 0, 9 * w * s, 3.4), X(waist, cf, 5, 9, 11 * c * s, 3)], norm(add(cf.f, [0, 0, s], 1.8))),
+      M('obliques', [X(waist, cf, 4, -1, 9 * w * s, 4), X(waist, cf, 4, 9, 11.5 * c * s, 3.8)], norm(add(cf.f, [0, 0, s], 1.8))),
       M('dorsal', [X(waist, cf, -5, 16, 15.5 * c * s, 4.6), X(waist, cf, -8, 12, 7 * s, 4.4), X(waist, cf, -8, -3, 3.4 * s, 2.4)], side),
       M('grand_rond', [X(waist, cf, -7, 21, 14.6 * c * s, 2.7), X(waist, cf, -9, 20, 9 * s, 2.3)], side, .5),
       M('coiffe', [X(waist, cf, -7.5, 26.5, 13.4 * c * s, 3), X(waist, cf, -9, 24.5, 8 * s, 2.4)], side, .6),
@@ -88,6 +88,7 @@ function parts(S, sex) {
     P('hand' + k, [[q.H, 3.9 * m], al(q.E, fx, 25, 0, bi, 3 * m)], [], { limb: k, hand: true });
     const tside = mul(cross(tx, q.kp), s), cside = mul(cross(cx, q.kp), s);
     P('thigh' + k, [[q.Hp, 9.6 * b.pel], al(q.Hp, tx, 14, 0, q.kp, 9.2 * b.pel), [q.K, 5.9 * m]], [
+      M('fess_grand', [X(pel, pf, -6, 0, 10 * s, 6.4), on(q.Hp, tx, 7, kb, 6, tside, 2.6, 5)], norm(add(add(pbk, kb), tside, .9)), .4), M('fess_moy', [X(pel, pf, 0, 6, 12 * s, 4.4), X(pel, pf, -3, 2, 13 * s, 2.6)], norm(add(tside, pf.u, .2)), .5),
       M('quad_ext', [on(q.Hp, tx, 12, q.kp, 3.4, tside, 4.6, 4.2), on(q.Hp, tx, 34, q.kp, 2, tside, 3, 3)], norm(add(q.kp, tside))), M('quad_int', [on(q.Hp, tx, 22, q.kp, 3, tside, -3.6, 3.2), on(q.Hp, tx, 37, q.kp, 2.4, tside, -2.6, 2.8)], norm(add(q.kp, tside, -.9))),
       M('quad_droit', [on(q.Hp, tx, 7, q.kp, 5.4, tside, 0, 3.2), on(q.Hp, tx, 22, q.kp, 4.6, tside, 0, 3.4), on(q.Hp, tx, 34, q.kp, 3.4, tside, 0, 1.8)], q.kp, .2),
       M('ischio_bf', [on(q.Hp, tx, 12, kb, 4.4, tside, 2.8, 3.6), on(q.Hp, tx, 36, kb, 2.6, tside, 2.4, 2.4)], norm(add(kb, tside, .5))), M('ischio_st', [on(q.Hp, tx, 12, kb, 4.4, tside, -2.8, 3.6), on(q.Hp, tx, 36, kb, 2.6, tside, -2.4, 2.4)], norm(add(kb, tside, -.5))),
@@ -128,6 +129,9 @@ export const pad = (o, ux, uy, uz, a, b, c, r = 2.5, col = 'pad', k = 0) => [{ t
 export const barbell = (o, half = 100, R = 22.5, k = 0) => { const e = Math.min(22, half * .28); return [...rod(add(o, [0, 0, -half]), add(o, [0, 0, half]), 1.4, 'steel', 20, k), ...[1, -1].flatMap(s => [...disc(add(o, [0, 0, s * (half - e)]), [0, 0, 1], R, 4.5, 'plate', k), ...disc(add(o, [0, 0, s * (half - e + 5)]), [0, 0, 1], R * .72, 3.5, 'plate', k)])]; };
 export const dumbbell = (o, ax, k = 2) => { const a = norm(ax); return [...rod(add(o, a, -9), add(o, a, 9), 1.5, 'steel', 1, k), ...disc(add(o, a, 10), a, 7, 6, 'plate', k), ...disc(add(o, a, -10), a, 7, 6, 'plate', k)]; };
 
+/* flèche courbe : montre un geste discret (bascule du bassin) ; a : opacité */
+export const arrow = (pts, a) => a > .02 ? [{ t: 'arrow', pts, a, nofit: true }] : [];
+
 export function build(ex, t, sex) {
   const P = mix(ex.a, ex.b, t); if (ex.fix) ex.fix(P, t);
   const S = solve(P, sex); return { P, S, parts: parts(S, sex), gear: ex.gear ? ex.gear(S, t, P) : [] };
@@ -149,7 +153,8 @@ export function draw(ctx, W, H, ex, t, { theme = 'dark', sex = 'm', yaw = ex.yaw
   if (!ghost && ex.floor !== false) { const f = ex.floorAt || [0, 0, 0], [rx, rz] = ex.floorR || [62, 46]; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const a = i * Math.PI / 20, p = pr([f[0] + rx * Math.cos(a), 0, (f[2] || 0) + rz * Math.sin(a)]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.fillStyle = C.floor; ctx.fill(); }
   const items = [];
   for (const p of ps) { const cs = p.sp.map(([c, r]) => { const q = pr(c); return [q[0], q[1], r * k, q[2]]; }); items.push({ z: cs.reduce((s, c) => s + c[3], 0) / cs.length + (p.head ? 2 : 0) + (p.hand ? 3 : 0) + (p.id.startsWith('uarm') || p.id.startsWith('farm') ? 1 : 0), p, cs }); }
-  for (const g of gear) { if (g.t === 'pad') { const cs = g.sp.map(([c, r]) => { const q = pr(c); return [q[0], q[1], r * k, q[2]]; }); items.push({ z: pr(g.o)[2] + g.k, g, cs }); } else items.push({ z: (g.o ? pr(g.o)[2] : (pr(g.a)[2] + pr(g.b)[2]) / 2) + g.k, g }); }
+  const arrows = gear.filter(g => g.t === 'arrow');
+  for (const g of gear) { if (g.t === 'arrow') continue; if (g.t === 'pad') { const cs = g.sp.map(([c, r]) => { const q = pr(c); return [q[0], q[1], r * k, q[2]]; }); items.push({ z: pr(g.o)[2] + g.k, g, cs }); } else items.push({ z: (g.o ? pr(g.o)[2] : (pr(g.a)[2] + pr(g.b)[2]) / 2) + g.k, g }); }
   items.sort((a, b) => a.z - b.z);
   const zs = items.filter(i => i.p).map(i => i.z), zm = Math.min(...zs), zM = Math.max(...zs);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -172,12 +177,24 @@ export function draw(ctx, W, H, ex, t, { theme = 'dark', sex = 'm', yaw = ex.yaw
       if (g.t === 'pad') { const h = hull(it.cs); poly(h); ctx.lineWidth = 2.4 * k * .5; ctx.strokeStyle = C[g.c + 'L'] || C.gap; ctx.stroke(); ctx.fillStyle = C[g.c]; ctx.fill(); }
       else if (g.t === 'rod') { const a = pr(g.a), b = pr(g.b); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); if (g.c !== 'cable') { ctx.lineCap = g.n > 1 ? 'butt' : 'round'; ctx.lineWidth = 2 * g.r * k + 1.6; ctx.strokeStyle = C.gap; ctx.stroke(); } ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, 2 * g.r * k); ctx.strokeStyle = C[g.c] || g.c; ctx.stroke(); }
       else { // disque : deux cercles projetés reliés
+        if (ex.see && it.z > zM) ctx.globalAlpha = .22;
+        const ga = ctx.globalAlpha;
         let e1 = cross(g.ax, [0, 1, 0]); if (len(e1) < .1) e1 = cross(g.ax, [1, 0, 0]); e1 = norm(e1); const e2 = cross(g.ax, e1);
         const ring = (d, r) => [...Array(28)].map((_, i) => { const a = i * Math.PI / 14; return pr(add(add(add(g.o, g.ax, d), e1, r * Math.cos(a)), e2, r * Math.sin(a))); });
         const f = dot(g.ax, cam.V) >= 0 ? 1 : -1, all = hull([...ring(-g.w / 2, g.r), ...ring(g.w / 2, g.r)].map(p => [p[0], p[1], .01]));
         poly(all); ctx.lineWidth = 2; ctx.strokeStyle = C.gap; ctx.stroke(); ctx.fillStyle = C[g.c]; ctx.fill(); const fr = ring(f * g.w / 2, g.r); poly(fr); ctx.lineWidth = 1.2; ctx.strokeStyle = C.plateL; ctx.stroke();
-        if (g.r > 9) { poly(ring(f * g.w / 2, g.r * .62)); ctx.globalAlpha = .5; ctx.stroke(); ctx.globalAlpha = 1; poly(ring(f * g.w / 2, 2.6)); ctx.fillStyle = C.plateL; ctx.fill(); } }
+        if (g.r > 9) { poly(ring(f * g.w / 2, g.r * .62)); ctx.globalAlpha = .5 * ga; ctx.stroke(); ctx.globalAlpha = ga; poly(ring(f * g.w / 2, 2.6)); ctx.fillStyle = C.plateL; ctx.fill(); }
+        ctx.globalAlpha = 1; }
     }
+  }
+  // muscles principaux du tronc vus en transparence quand une cuisse passe devant (relevé de jambes)
+  if (ex.xray) for (const it of items) if (it.p && (it.p.id === 'chest' || it.p.id === 'pelvis')) { ctx.save(); poly(hull(it.cs)); ctx.clip(); ctx.globalAlpha = .55; ctx.fillStyle = css(C.on);
+    ctx.beginPath(); for (const m of it.p.mus) if (on.has(m.id) && dot(norm(m.n), cam.V) > -.42) { hull(m.sp.map(([c, r]) => { const q = pr(c); return [q[0], q[1], r * k * 1.1]; })).forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); } ctx.fill(); ctx.restore(); }
+  for (const g of arrows) {
+    const q = g.pts.map(pr), e = q[q.length - 1], d = q[q.length - 2], n = Math.hypot(e[0] - d[0], e[1] - d[1]) || 1, u = [(e[0] - d[0]) / n, (e[1] - d[1]) / n], z = 7.5 * k;
+    ctx.globalAlpha = g.a; ctx.strokeStyle = ctx.fillStyle = C.move; ctx.lineWidth = 2.6 * k; ctx.lineCap = 'round';
+    ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    poly([[e[0] + u[0] * z, e[1] + u[1] * z], [e[0] - u[1] * z * .62, e[1] + u[0] * z * .62], [e[0] + u[1] * z * .62, e[1] - u[0] * z * .62]]); ctx.fill(); ctx.globalAlpha = 1;
   }
   return { pr, S, k };
 }
