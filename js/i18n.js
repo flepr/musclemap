@@ -35,7 +35,7 @@ const S = {
 
     /* v3.2 */
     subTarget: '{n} groupes musculaires à travailler, {last}', subTarget1: '1 groupe musculaire à travailler, {last}',
-    restTitle: 'Jours de repos', restTomorrow: 'À travailler demain : {x}.', restNote: 'À travailler après {d} jours sans séance.', restLine: '{d} jours', restOlder: '{m} : {d}',
+    restTitle: 'Jours de repos', restTomorrow: 'À travailler demain : {x}.', restNote: 'À travailler après {d} jours sans séance.', plateAgo: 'il y a {n}', daysTgl: 'Jours de repos', daysTglAria: 'Jours de repos écrits sur le corps', restLine: '{d} jours', restOlder: '{m} : {d}',
     restAria: '{g} : {d}, {s}', todayAt: 'Aujourd’hui, {t}', yesterdayAt: 'Hier, {t}', sinceAt: 'Depuis {t}',
     hintDrop: 'Tout décocher', footPick: '{g}, {m}',
     doneTurn: '{n} muscles repassent au vert', doneTurn1: '1 muscle repasse au vert', doneTurnCb: '{n} muscles passent en récup', doneTurnCb1: '1 muscle passe en récup',
@@ -274,7 +274,7 @@ const S = {
 
     /* v3.2 */
     subTarget: '{n} muscle groups to target, {last}', subTarget1: '1 muscle group to target, {last}',
-    restTitle: 'Rest days', restTomorrow: 'To target tomorrow: {x}.', restNote: 'To target after {d} days without training.', restLine: '{d} days', restOlder: '{m}: {d}',
+    restTitle: 'Rest days', restTomorrow: 'To target tomorrow: {x}.', restNote: 'To target after {d} days without training.', plateAgo: '{n} ago', daysTgl: 'Rest days', daysTglAria: 'Rest days shown on the body', restLine: '{d} days', restOlder: '{m}: {d}',
     restAria: '{g}: {d}, {s}', todayAt: 'Today, {t}', yesterdayAt: 'Yesterday, {t}', sinceAt: 'Since {t}',
     hintDrop: 'Clear all', footPick: '{g}, {m}',
     doneTurn: '{n} muscles back to green', doneTurn1: '1 muscle back to green', doneTurnCb: '{n} muscles now recovering', doneTurnCb1: '1 muscle now recovering',

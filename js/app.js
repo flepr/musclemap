@@ -12,7 +12,7 @@ import * as NF from './notify.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.2.1';
+const VERSION = '3.2.2';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.2';
@@ -27,13 +27,15 @@ const mShort = m => SHORT[lang()][m] || mName(m);
 /* Noms courts posés sur le corps (la place est comptée) */
 const PLATE = {
   fr: { abdos: 'Abdos', ischios: 'Ischios', m: { pec_haut: 'Haut des pecs', pec_mil: 'Milieu pecs', pec_bas: 'Bas des pecs', delt_ant: 'Épaule avant', delt_lat: 'Épaule lat.', delt_post: 'Épaule arr.', coiffe: 'Coiffe', trap_haut: 'Haut trap.', trap_mil: 'Milieu trap.', trap_bas: 'Bas trap.', dorsal: 'Gd dorsal', grand_rond: 'Grand rond', lombaires: 'Lombaires', bic_long: 'Chef long', bic_court: 'Chef court', brachial: 'Brachial', tri_long: 'Chef long', tri_lat: 'Chef lat.', tri_med: 'Chef médial', brachiorad: 'Brachio-rad.', flech: 'Fléchisseurs', ext: 'Extenseurs', abdos: 'Grand droit', obliques: 'Obliques', fess_grand: 'Gd fessier', fess_moy: 'Abduct.', quad_droit: 'Droit fém.', quad_ext: 'Vaste ext.', quad_int: 'Vaste int.', ischio_bf: 'Biceps fém.', ischio_st: 'Semi-tend.', adduc: 'Adducteurs', gastro: 'Gastroc.', soleaire: 'Soléaire' } },
-  en: { m: { pec_haut: 'Upper chest', pec_mil: 'Mid chest', pec_bas: 'Lower chest', delt_ant: 'Front delt', delt_lat: 'Side delt', delt_post: 'Rear delt', coiffe: 'Rotator cuff', trap_haut: 'Upper trap', trap_mil: 'Mid trap', trap_bas: 'Lower trap', dorsal: 'Lats', grand_rond: 'Teres major', lombaires: 'Lower back', bic_long: 'Long head', bic_court: 'Short head', brachial: 'Brachialis', tri_long: 'Long head', tri_lat: 'Lateral head', tri_med: 'Medial head', brachiorad: 'Brachiorad.', flech: 'Flexors', ext: 'Extensors', abdos: 'Six-pack', obliques: 'Obliques', fess_grand: 'Glute max', fess_moy: 'Abduct.', quad_droit: 'Rectus fem.', quad_ext: 'Outer quad', quad_int: 'Teardrop', ischio_bf: 'Outer ham', ischio_st: 'Inner ham', adduc: 'Adductors', gastro: 'Gastrocs', soleaire: 'Soleus' } },
+  en: { ischios: 'Hams', m: { pec_haut: 'Upper chest', pec_mil: 'Mid chest', pec_bas: 'Lower chest', delt_ant: 'Front delt', delt_lat: 'Side delt', delt_post: 'Rear delt', coiffe: 'Rotator cuff', trap_haut: 'Upper trap', trap_mil: 'Mid trap', trap_bas: 'Lower trap', dorsal: 'Lats', grand_rond: 'Teres major', lombaires: 'Lower back', bic_long: 'Long head', bic_court: 'Short head', brachial: 'Brachialis', tri_long: 'Long head', tri_lat: 'Lateral head', tri_med: 'Medial head', brachiorad: 'Brachiorad.', flech: 'Flexors', ext: 'Extensors', abdos: 'Six-pack', obliques: 'Obliques', fess_grand: 'Glute max', fess_moy: 'Abduct.', quad_droit: 'Rectus fem.', quad_ext: 'Outer quad', quad_int: 'Teardrop', ischio_bf: 'Outer ham', ischio_st: 'Inner ham', adduc: 'Adductors', gastro: 'Gastrocs', soleaire: 'Soleus' } },
 };
 const plateName = (g, ms) => namedByGroup(g, ms) || ms.length > 1 ? PLATE[lang()][g] || gName(g) : PLATE[lang()].m[ms[0]] || mName(ms[0]);
 const fName = f => FAMILIES.find(x => x.id === f)[lang()];
 
 /* ---------- icônes ---------- */
 const I = {
+  eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>',
   cloud: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H8a5 5 0 1 1 1.6-9.7A6 6 0 0 1 21 11.5 3.75 3.75 0 0 1 17.5 19z"/><path d="m9.5 13.5 2 2 3.5-3.5"/></svg>',
   cloudOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H8a5 5 0 1 1 1.6-9.7A6 6 0 0 1 21 11.5 3.75 3.75 0 0 1 17.5 19z"/><path d="M12 10v3.5M12 16.5v.01"/></svg>',
   sync: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>',
@@ -115,9 +117,23 @@ function render() {
   const y = window.scrollY;
   const v = $('#view');
   v.innerHTML = ui.tab === 'map' ? viewMap() : ui.tab === 'history' ? viewHistory() : ui.tab === 'muscles' ? viewMuscles() : viewSettings();
+  fitMap();
   window.scrollTo(0, y);
   if (ui.sheet) renderSheet();
 }
+/* Accueil : le corps prend la place qui reste au-dessus du bouton « + », pour que la légende reste visible quand le
+   titre tient sur deux lignes (jamais moins de 82 % de sa taille). Avec une carte (séance en cours, nouveautés…),
+   l'écran défile de toute façon : taille normale. */
+function fitMap() {
+  const b = $('.fitbody .body'), l = $('.mapplate .legend'), plus = $('.fab .plus');
+  if (!b || !l || !plus || (document.activeElement && document.activeElement.matches('input'))) return;
+  b.style.maxHeight = '';
+  if ($('#view .card')) return;
+  const h = b.getBoundingClientRect().height, over = l.getBoundingClientRect().bottom + window.scrollY + 8 - plus.getBoundingClientRect().top;
+  if (over > 0) b.style.maxHeight = Math.floor(Math.max(h * .82, h - over)) + 'px';
+}
+window.addEventListener('resize', fitMap);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMap);
 function renderTabs() {
   const tab = (id, icon, label) => `<button class="tab" data-act="tab" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}>${icon}${esc(label)}<span class="bar"></span></button>`;
   $('#tabs').setAttribute('aria-label', t('navMain'));
@@ -461,6 +477,8 @@ function plateBody(fill, items, act, label, extra = {}) {
   const c = plateInk(), p = { ...pal(), gap: c.halo };
   return `<div class="plate-body" data-bodyact="${act}">${bodyPair(fill(p), p, { interactive: true, label, over: plateLabels(items, c), ...extra })}</div>`;
 }
+/* « il y a 9 j », « 9 d ago » : les mots autour du chiffre, posés en petit sur le corps */
+const agoParts = () => t('plateAgo', { n: '|' }).split('|');
 const daysTxt = (never, days) => never ? t('neverShort') : t('daysAgo', { n: Math.floor(days) });
 
 /* Jours de repos (v3.2) : une barre par groupe musculaire suivi ; au-delà du trait (seuil réglé), il est à travailler */
@@ -482,7 +500,7 @@ function restSection(states) {
 function viewMap() {
   const canShare = state.sessions.length > 0;
   const hdr = `<header class="hdr"><div class="wordmark">MUSCLE<span>MAP</span></div><div class="hacts">${syncPill()}${canShare ? `<button class="iconbtn" data-act="share" data-k="state" aria-label="${esc(t('shareMap'))}">${I.share.replace('width="20" height="20"', 'width="22" height="22"')}</button>` : ''}</div></header>`;
-  // en recherche, la barre passe en haut et les résultats remplacent la carte
+  // en recherche, les résultats remplacent la carte (la barre ne bouge pas)
   if (ui.qMap.trim()) return `<div class="screen">${hdr}${searchBox('map', ui.qMap)}${browseResults(ui.qMap)}</div>`;
   const states = allStates();
   const list = targets(states);
@@ -499,17 +517,20 @@ function viewMap() {
     sub = nx ? t('allGoodSub', { x: low(gName(GROUP_OF[nx.m])), n: Math.max(1, Math.ceil(nx.left)) }) : t('allGoodSubNone');
   } else { title = t('priority', { x: listText(pr.labels) }); sub = t(list.length === 1 ? 'subTarget1' : 'subTarget', { n: list.length, last: lastTxt }); }
 
-  const labels = pr.kind === 'first' ? [] : list.map(it => ({ group: it.group, muscles: it.muscles, label: plateName(it.group, it.muscles), days: daysTxt(it.never, it.days) }));
+  const showDays = state.settings.days !== false;
+  const labels = pr.kind === 'first' ? [] : list.map(it => ({ group: it.group, muscles: it.muscles, label: plateName(it.group, it.muscles), days: showDays ? daysTxt(it.never, it.days) : '', ago: it.never ? null : agoParts() }));
+  // interrupteur discret entre les pieds des deux silhouettes : son nom dit aussi ce que veut dire le chiffre
+  const daysTgl = labels.length ? `<button class="daytgl" data-act="daystgl" role="switch" aria-checked="${showDays}" aria-label="${esc(t('daysTglAria'))}">${showDays ? I.eye : I.eyeOff}<span>${esc(t('daysTgl'))}</span></button>` : '';
   return `<div class="screen mapscreen">
     ${hdr}
+    ${searchBox('map', '')}
     <div class="mtitle"><h1 class="h1">${esc(title)}</h1><p class="note">${esc(sub)}</p></div>
     ${openSession() ? liveCard() : legacyCard() || oldLocalCard() || newsCard() || notifCard() || reminderCard()}
     <section class="mapplate" aria-label="${esc(t('mapLabel'))}">
-      ${plateBody(p => mapFill(states, p), labels, 'sheet', t('mapLabel'))}
+      <div class="fitbody">${plateBody(p => mapFill(states, p), labels, 'sheet', t('mapLabel'))}${daysTgl}</div>
       ${legend(state.settings.excluded.length > 0)}
       ${state.sessions.length < 3 ? `<p class="hint">${esc(t('mapHint'))}</p>` : ''}
     </section>
-    ${searchBox('map', '')}
     ${pr.kind === 'first' ? `<button class="btn" data-act="workout">${esc(t('startWorkout'))}</button>` : restSection(states)}
   </div>`;
 }
@@ -702,9 +723,9 @@ function pickResults(query) {
     if (!ms.length) continue;
     if (r.groups.includes(g) && GROUPS[g].muscles.length > 1) {
       const box = groupBox(g);
-      mHtml += `<button class="lrow exm pick qrow" data-act="qg" data-g="${g}" role="checkbox" aria-checked="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}"><span class="box${box === 'on' ? ' on' : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span><span class="tmain"><b>${esc(gName(g))}</b><span>${esc(t('qWholeGroup', { n: GROUPS[g].muscles.length }))}</span></span></button>`;
+      mHtml += `<button class="lrow exm pick qrow" data-act="qg" data-g="${g}" role="checkbox" aria-checked="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}"><span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span><span class="tmain"><b>${esc(gName(g))}</b><span>${esc(t('qWholeGroup', { n: GROUPS[g].muscles.length }))}</span></span></button>`;
     }
-    mHtml += ms.map(m => `<button class="lrow exm pick qrow${isTracked(m) ? '' : ' off'}" data-act="qm" data-m="${m}" role="checkbox" aria-checked="${sel.has(m)}">${sheetBox(sel.has(m))}<span class="tmain"><b>${esc(mName(m))}</b><span>${esc(gName(g))}${isTracked(m) ? '' : ' · ' + esc(t('notTracked'))}</span></span></button>`).join('');
+    mHtml += ms.map(m => `<button class="lrow exm pick qrow${isTracked(m) ? '' : ' off'}" data-act="qm" data-m="${m}" role="checkbox" aria-checked="${sel.has(m)}">${sheetBox(sel.has(m), isAdded(m))}<span class="tmain"><b>${esc(mName(m))}</b><span>${esc(gName(g))}${isTracked(m) ? '' : ' · ' + esc(t('notTracked'))}</span></span></button>`).join('');
   }
   const exSec = exHtml ? `<section class="col6"><h2 class="sect">${esc(t('exercises'))} · ${r.ex.length}</h2>${exHtml}</section>` : '';
   const mSec = mHtml ? `<section class="col6"><h2 class="sect">${esc(t('resMuscles'))} · ${r.muscles.length}</h2>${mHtml}</section>` : '';
@@ -1045,6 +1066,9 @@ function openWorkout(session, preselect) {
   document.body.classList.add('locked');
   renderOverlay();
 }
+/* déjà ajouté à la séance en cours (vert), par opposition à « coché, pas encore ajouté » (blanc, ou noir en thème clair) */
+const isAdded = m => !!(draft && draft.live && draft.base.has(m) && draft.sel.has(m));
+const groupAdded = g => GROUPS[g].muscles.filter(m => draft.sel.has(m)).every(isAdded);
 function groupBox(g) {
   const tm = trackedMuscles(g), all = GROUPS[g].muscles;
   const pool = tm.length ? tm : all;
@@ -1074,9 +1098,9 @@ function wGroup(g, states) {
     const st = states[m], on = draft.sel.has(m), tr = isTracked(m);
     const cls = !tr ? '' : st.state === 'recover' ? 'rec' : st.state === 'target' ? 'tgt' : '';
     const stTxt = !tr ? t('notTracked') : rel(st, last[m]);
-    return `<button class="mrow${tr ? '' : ' off'}" data-act="tm" data-m="${m}" aria-pressed="${on}"><span class="box sm${on ? ' on' : ''}">${on ? I.check : ''}</span><span class="mtxt"><b>${esc(mName(m))}</b><span>${esc(L(MUSCLES[m], 'sci'))}</span></span><span class="mst ${cls}">${esc(stTxt)}</span></button>`;
+    return `<button class="mrow${tr ? '' : ' off'}" data-act="tm" data-m="${m}" aria-pressed="${on}"><span class="box sm${isAdded(m) ? ' on done' : on ? ' on' : ''}">${on ? I.check : ''}</span><span class="mtxt"><b>${esc(mName(m))}</b><span>${esc(L(MUSCLES[m], 'sci'))}</span></span><span class="mst ${cls}">${esc(stTxt)}</span></button>`;
   }).join('');
-  const boxHtml = `<span class="box${box === 'on' ? ' on' : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span>`;
+  const boxHtml = `<span class="box${box === 'on' ? (groupAdded(g) ? ' on done' : ' on') : box === 'mid' ? ' mid' : ''}">${box === 'on' ? I.check.replace('width="14" height="14"', 'width="16" height="16"') : ''}</span>`;
   return `<div class="gcard"><div class="grow">
     <button class="gbox" data-act="tg" data-g="${g}" aria-pressed="${box === 'on' ? 'true' : box === 'mid' ? 'mixed' : 'false'}" aria-label="${esc(t('wholeGroup', { g: gName(g) }))}">${boxHtml}</button>
     <button class="gtxt" data-act="exp" data-g="${g}" aria-expanded="${open}"><b>${esc(gName(g))}</b><span>${meta}</span></button>
@@ -1097,7 +1121,7 @@ function workoutHTML() {
     if (!gs.length) continue;
     groupsHtml += `<div class="sect" style="padding:6px 4px 0">${esc(fName(f.id))}</div>` + gs.map(g => wGroup(g, states)).join('');
   }
-  // séance en cours : les muscles déjà validés sont en vert, ceux qui restent à valider en rouge (mode daltonien : bleu et blanc)
+  // séance en cours : les muscles déjà ajoutés sont en vert (mode daltonien : bleu), ceux qu'on vient de cocher en blanc (noir en thème clair)
   const isDone = m => draft.live && draft.base.has(m);
   const fill = q => m => draft.sel.has(m) ? (isDone(m) ? heatColor(q, 1) : q.sel) : isTracked(m) ? q.dim : q.off;
   // noms des groupes musculaires cochés, sur le corps (✓ = nouveau)
@@ -1513,6 +1537,7 @@ document.addEventListener('click', e => {
     case 'lang': updateSettings({ lang: d.v }); setLang(d.v); render(); break;
     case 'theme': updateSettings({ theme: d.v }); applyTheme(); render(); break;
     case 'body': updateSettings({ body: d.v }); if (ui.overlay) renderOverlay(); else render(); break;
+    case 'daystgl': updateSettings({ days: state.settings.days === false }); render(); break;
     case 'entry': updateSettings({ entry: d.v }); render(); break;
     case 'stats': setStats(!statsOn()); render(); break;
     case 'step': { const k = d.k, dir = +d.d; if (!canStep(k, dir)) break; const v = state.settings[k] + dir * LIMITS[k][2]; const patch = { [k]: v };

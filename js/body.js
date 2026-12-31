@@ -154,15 +154,17 @@ for (const k of ['m', 'f'])
         o[key] = o[key] ? [Math.min(o[key][0], y), Math.max(o[key][1], y)] : [y, y];
       }
 
+/* sel : muscle coché pendant la saisie ou visé par un exercice. Neutre (blanc, ou noir en thème clair) et jamais rouge :
+   le rouge ne veut dire que « à travailler » (v3.2.2) */
 export const PALETTES = {
   dark: {
     base: '#22252a', deco: '#2d3137', gap: '#16181b', steel: '#454a52', dim: '#33373d', detail: '#0e0f11',
-    heat: [52, 178, 106], target: '#d42a1c', sel: '#e3361f', off: '#2d3137',
+    heat: [52, 178, 106], target: '#d42a1c', sel: '#f1eee8', off: '#2d3137',
     tones: ['#e8a33a', '#6f9ce8', '#b08ae0', '#d9cdb8'], hi: .16, lo: .30,
   },
   light: {
     base: '#d9d6d0', deco: '#cdcac4', gap: '#ffffff', steel: '#b3b8bf', dim: '#c9ccd1', detail: '#8d9198',
-    heat: [33, 145, 80], target: '#c8231a', sel: '#c8231a', off: '#d3d0ca',
+    heat: [33, 145, 80], target: '#c8231a', sel: '#17191c', off: '#d3d0ca',
     tones: ['#d48a16', '#3f6fcf', '#8a5cc4', '#9c8f7a'], hi: .22, lo: .16,
   },
 };
@@ -255,7 +257,7 @@ const SLOTS = {
   avantbras: { x: 6, y: 334, a: 'start', from: [22, 320], v: 'front', s: 'l', m: 'flech', alt: { x: 238, y: 284, a: 'end', from: [241, 278], v: 'back', s: 'l', m: 'ext' } },
   adducteurs: { x: 161, y: 322, a: 'start', from: [170, 309], v: 'front', s: 'r', m: 'adduc' },
   ischios: { x: 264, y: 346, a: 'end', from: [266, 340], v: 'back', s: 'l', m: 'ischio_bf' },
-  quadriceps: { x: 151, y: 374, a: 'start', from: [154, 361], v: 'front', s: 'r', m: 'quad_ext' },
+  quadriceps: { x: 151, y: 380, a: 'start', from: [154, 367], v: 'front', s: 'r', m: 'quad_ext' },
   mollets: { x: 262, y: 398, a: 'end', from: [264, 392], v: 'back', s: 'l', m: 'gastro' },
   fessiers: { x: 410, y: 334, a: 'end', from: [396, 320], v: 'back', s: 'r', m: 'fess_grand' },
 };
@@ -267,10 +269,11 @@ function center(m, view) {
   const p = m === 'abdos' ? e[1][2] : [...e[1]].sort((a, b) => area(b) - area(a))[0];
   return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
 }
-/* items : [{ group, muscles, label, days }] ; days '' = nom seul. ink / num / halo : couleurs du texte, du chiffre et du contour */
+/* items : [{ group, muscles, label, days, ago }] ; days '' = nom seul ; ago : [avant, après] le chiffre, en petit (« il y a » 9 j). ink / num / halo : couleurs du texte, du chiffre et du contour */
 export function plateLabels(items, { ink, num, line, halo }) {
   let lines = '', dots = '', names = '', nums = '', hits = '';
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const small = (it, i) => it.ago && it.ago[i] ? `<tspan class="ago" fill="${ink}">${esc(it.ago[i])}</tspan>` : '';
   for (const it of items) {
     let S = SLOTS[it.group]; if (!S) continue;
     const seen = v => it.muscles.filter(m => center(m, v));
@@ -284,7 +287,7 @@ export function plateLabels(items, { ink, num, line, halo }) {
     const w = Math.max(44, String(it.label).length * 6.6);
     hits += `<rect class="tap" data-m="${it.muscles[0]}" x="${S.a === 'end' ? S.x - w : S.x}" y="${S.y - 16}" width="${w}" height="42" fill="transparent"/>`;
     names += `<text x="${S.x}" y="${S.y}" text-anchor="${S.a}">${esc(it.label)}</text>`;
-    if (it.days) nums += `<text x="${S.x}" y="${S.y + 20}" text-anchor="${S.a}"${it.days.length > 5 ? ' font-size="16"' : ''}>${esc(it.days)}</text>`;
+    if (it.days) nums += `<text x="${S.x}" y="${S.y + 20}" text-anchor="${S.a}"${it.days.length > 5 ? ' font-size="16"' : ''}>${small(it, 0)}${esc(it.days)}${small(it, 1)}</text>`;
   }
   return `<g class="plate" aria-hidden="true"><g fill="none" stroke="${halo}" stroke-width="3.6">${lines}</g><g fill="none" stroke="${line}" stroke-width="1.2">${lines}</g><g fill="${ink}" stroke="${halo}" stroke-width="1.6">${dots}</g>`
     + `<g class="pname" fill="${ink}" stroke="${halo}">${names}</g><g class="pnum" fill="${num}" stroke="${halo}">${nums}</g>${hits}</g>`;

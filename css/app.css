@@ -121,9 +121,9 @@ input, select { font: inherit; color: var(--ink); }
 /* --- cases à cocher dessinées --- */
 .box { width: 24px; height: 24px; flex: none; border-radius: 6px; border: 2px solid var(--box-off); display: inline-flex; align-items: center; justify-content: center; }
 .box.sm { width: 20px; height: 20px; border-radius: 5px; }
-.box.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.box.mid { border-color: var(--accent); }
-.box.mid::after { content: ""; width: 11px; height: 2.5px; border-radius: 2px; background: var(--accent); }
+.box.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.box.mid { border-color: var(--ink); }
+.box.mid::after { content: ""; width: 11px; height: 2.5px; border-radius: 2px; background: var(--ink); }
 
 /* --- écran séance / plein écran --- */
 .overlay { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
@@ -458,7 +458,7 @@ details.why .txt b { color: var(--ink); }
 .mlist li.pick[aria-disabled] { cursor: default; }
 .mlist .side .box { margin-top: 4px; }
 .mlist .side .when2.done, .lrow .tmain em.done { color: var(--rec-ink); font-weight: 600; font-style: normal; }
-.box.done { background: var(--rec); border-color: var(--rec); }
+.box.on.done { background: var(--rec); border-color: var(--rec); color: #fff; }
 .lrow.exm.pick { min-height: 62px; gap: 14px; }
 .lrow.exm.pick[disabled] { opacity: 1; cursor: default; }
 .sheet .foot .btn[disabled] { opacity: .4; pointer-events: none; }
@@ -510,7 +510,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .plate-body .body { display: block; width: min(100vw, 440px); height: auto; max-height: 66vh; touch-action: manipulation; }
 .plate text { font-family: 'Barlow Condensed', sans-serif; paint-order: stroke; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .plate .pname text { font-size: 15px; font-weight: 600; } .plate .pnum text { font-size: 21px; font-weight: 700; } .plate .pnum text[font-size] { font-size: 16px; }
+.plate .pnum .ago { font-size: 14px; font-weight: 600; }
 .plate path, .plate circle { pointer-events: none; }
+/* « Jours de repos » : interrupteur discret, dans le vide entre les pieds des deux silhouettes */
+.fitbody { position: relative; }
+.daytgl { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.daytgl[aria-checked="true"] { color: var(--ink-2); }
 .mapplate { display: flex; flex-direction: column; gap: 8px; }
 .mapplate .legend, .olist > .legend { border-top: 0; padding-top: 0; font-size: 14px; }
 /* jours de repos */
