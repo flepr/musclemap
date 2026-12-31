@@ -19,7 +19,8 @@ function ik(A, T, l1, l2, pole) {
 export function solve(P, sex = 'm') {
   const b = B[sex], S = {}; S.b = b;
   const fr = deg => { const r = rad(deg); return { u: [Math.sin(r), Math.cos(r), 0], f: [Math.cos(r), -Math.sin(r), 0], s: [0, 0, 1] }; };
-  const pf = S.pf = fr(P.tilt ?? P.lean), cf = S.cf = fr(P.lean), hf = S.hf = fr(P.head ?? P.lean * .6);
+  const pf = S.pf = fr(P.tilt ?? P.lean), tw = (F, d) => { const c = Math.cos(rad(d)), n = Math.sin(rad(d)); return d ? { u: F.u, f: add(mul(F.f, c), F.s, n), s: add(mul(F.s, c), F.f, -n) } : F; },
+    cf = S.cf = tw(fr(P.lean), P.twist || 0), hf = S.hf = tw(fr(P.head ?? P.lean * .6), P.turn ?? P.twist ?? 0); // twist : rotation du buste, + vers la droite
   S.pel = [P.hip[0], P.hip[1], P.hip[2] || 0]; S.waist = add(S.pel, pf.u, 17);
   S.at = (o, F, x, y, z) => add(add(add(o, F.f, x), F.u, y), F.s, z);
   S.neck = add(S.waist, cf.u, 37); S.headC = add(add(S.neck, hf.u, 13), hf.f, 2);
@@ -28,7 +29,7 @@ export function solve(P, sex = 'm') {
     const o = P[k] || {}, g = n => o[n] || P[n], mz = v => [v[0], v[1], v[2] * sg];
     const shr = P.shrug || 0;
     const A = S.at(S.waist, cf, P.prot || 0, 31 + shr, b.sh * sg);
-    let hand = P.dir || P.ua ? null : mz(g('hand')); if (P.ua) { const q = mz(norm(o.ua || P.ua)), e = mz(g('elbow')), n = norm(sub(e, mul(q, dot(e, q)))), a = rad(o.bend ?? P.bend); hand = add(add(add(A, q, L.ua), q, L.fa * Math.cos(a)), n, -L.fa * Math.sin(a)); } else if (P.dir) { const q = mz(norm(o.dir || P.dir)); hand = add(A, q, (o.reach || P.reach || .97) * (L.ua + L.fa)); }
+    const UA = o.hand ? null : g('ua'), DR = o.hand ? null : g('dir'); let hand = DR || UA ? null : mz(g('hand')); if (UA) { const q = mz(norm(UA)), e = mz(g('elbow')), n = norm(sub(e, mul(q, dot(e, q)))), a = rad(o.bend ?? P.bend); hand = add(add(add(A, q, L.ua), q, L.fa * Math.cos(a)), n, -L.fa * Math.sin(a)); } else if (DR) { const q = mz(norm(DR)); hand = add(A, q, (o.reach || P.reach || .97) * (L.ua + L.fa)); }
     const arm = ik(A, hand, L.ua, L.fa, mz(g('elbow')));
     const Hp = S.at(S.pel, pf, 0, 0, b.hip * sg), ft = mz(g('foot')), leg = ik(Hp, ft, L.th, L.sh, mz(g('knee')));
     const toe = norm(mz(g('toe') || [1, -.12, .22]));
@@ -56,26 +57,26 @@ function parts(S, sex) {
     ...two(s => [M('abdos', [X(pel, pf, 8, 3, 2.6 * s, 2.6), X(pel, pf, 8, 14, 3 * s, 3)], pf.f)]),
     ...two(s => [M('lombaires', [X(pel, pf, -8, 9, 2.8 * s, 2.4), X(pel, pf, -8, 16, 3 * s, 2.7)], pbk)])]);
   P('chest', two(s => [X(waist, cf, 0, 0, 5.6 * w * s, 8.6 * w), X(waist, cf, 0, 17, 9.6 * c * s, 10.6 * c), X(waist, cf, -.5, 27, 9.5 * c * s, 9 * c), X(waist, cf, -1, 30, 13.5 * c * s, 5.6 * c)]), [
-    ...two(s => { const pf2 = norm(add(cf.f, [0, 0, s], .15)), side = norm(add(bk, [0, 0, s], .8)); return [
+    ...two(s => { const pf2 = norm(add(cf.f, mul(cf.s, s), .15)), side = norm(add(bk, mul(cf.s, s), .8)); return [
       M('pec_bas', [X(waist, cf, 8.5, 15.5, 4.4 * s, 2.6), X(waist, cf, 7, 18.5, 11.5 * c * s, 2.6)], pf2),
       M('pec_mil', [X(waist, cf, 9, 20, 4.2 * s, 2.8), X(waist, cf, 7, 22.5, 12.8 * c * s, 3)], pf2, .1),
       M('pec_haut', [X(waist, cf, 8.5, 25.5, 4.6 * s, 2.8), X(waist, cf, 6.5, 27, 12.6 * c * s, 2.8)], norm(add(pf2, cf.u, .3)), .2),
       M('abdos', [X(waist, cf, 8.5, 0, 3 * s, 3), X(waist, cf, 9.5, 10, 3.2 * s, 3)], cf.f),
-      M('obliques', [X(waist, cf, 4, -1, 9 * w * s, 4), X(waist, cf, 4, 9, 11.5 * c * s, 3.8)], norm(add(cf.f, [0, 0, s], 1.8))),
+      M('obliques', [X(waist, cf, 4, -1, 9 * w * s, 4), X(waist, cf, 4, 9, 11.5 * c * s, 3.8)], norm(add(cf.f, mul(cf.s, s), 1.8))),
       M('dorsal', [X(waist, cf, -5, 16, 15.5 * c * s, 4.6), X(waist, cf, -8, 12, 7 * s, 4.4), X(waist, cf, -8, -3, 3.4 * s, 2.4)], side),
       M('grand_rond', [X(waist, cf, -7, 21, 14.6 * c * s, 2.7), X(waist, cf, -9, 20, 9 * s, 2.3)], side, .5),
       M('coiffe', [X(waist, cf, -7.5, 26.5, 13.4 * c * s, 3), X(waist, cf, -9, 24.5, 8 * s, 2.4)], side, .6),
       M('trap_bas', [X(waist, cf, -9.5, 20, 3 * s, 2.6), X(waist, cf, -9.5, 8, 1.4 * s, 1.4)], bk, 1),
       M('trap_mil', [X(waist, cf, -9, 27, 3.2 * s, 3), X(waist, cf, -8.5, 29, 10.5 * c * s, 2.4), X(waist, cf, -9.5, 23, 3 * s, 2)], bk, 1.1),
       M('lombaires', [X(waist, cf, -8.4, -1, 2.8 * s, 2.6), X(waist, cf, -9, 6, 2.4 * s, 2)], bk, 1)]; })]);
-  P('neck', [X(waist, cf, -2, 30, 9 * c, 4.6), X(waist, cf, -2, 30, -9 * c, 4.6), X(waist, cf, -.5, 38, 0, 5.4 * m), [add(S.neck, hf.u, 5), 5.2 * m]], two(s => [M('trap_haut', [X(waist, cf, -5, 31, 9.5 * c * s, 3.2), X(waist, cf, -4, 38, 2.6 * s, 3)], norm(add(add(bk, cf.u, .8), [0, 0, s], .3)))]));
+  P('neck', [X(waist, cf, -2, 30, 9 * c, 4.6), X(waist, cf, -2, 30, -9 * c, 4.6), X(waist, cf, -.5, 38, 0, 5.4 * m), [add(S.neck, hf.u, 5), 5.2 * m]], two(s => [M('trap_haut', [X(waist, cf, -5, 31, 9.5 * c * s, 3.2), X(waist, cf, -4, 38, 2.6 * s, 3)], norm(add(add(bk, cf.u, .8), mul(cf.s, s), .3)))]));
   P('head', [[add(S.headC, hf.u, 1.5), 9.3], [add(add(S.headC, hf.u, -6), hf.f, 2.4), 6.2], [add(add(S.headC, hf.u, -1), hf.f, 2.2), 8]], [], { head: true });
   if (sex === 'f') P('hair', [[add(add(S.headC, hf.u, 2.6), hf.f, -2.6), 10.2], [add(add(S.headC, hf.u, -9), hf.f, -7), 7.4], [add(add(S.headC, hf.u, -19), hf.f, -7.5), 5.4]], [], { hair: true });
   for (const k of ['r', 'l']) {
     const q = S.side[k], s = q.sg, ax = norm(sub(q.E, q.A)), bi = mul(q.ep, -1), al = (A, a, d, D, n, r, e = 0) => [add(add(add(A, a, d), n, D), [0, 0, s], e), r];
     const fx = norm(sub(q.H, q.E)), tx = norm(sub(q.K, q.Hp)), cx = norm(sub(q.F, q.K)), kb = mul(q.kp, -1);
         // repères du bras : avant de l'épaule, côté, côté du coude (triceps) et côté biceps
-    const pp = (v, a) => norm(sub(v, mul(a, dot(v, a)))), front = pp(add(cf.f, cf.u, .01), ax), lat = pp(add([0, 0, s], cf.u), ax), aside = mul(cross(q.ep, ax), s);
+    const pp = (v, a) => norm(sub(v, mul(a, dot(v, a)))), front = pp(add(cf.f, cf.u, .01), ax), lat = pp(add(mul(cf.s, s), cf.u), ax), aside = mul(cross(q.ep, ax), s);
     const on = (A, a, d, n, D, n2, D2, r) => [add(add(add(A, a, d), n, D), n2, D2), r];
     P('uarm' + k, [[q.A, 7 * m], al(q.A, ax, 11, 0, bi, 6.3 * m), [q.E, 4.4 * m]], [
       M('bic_long', [on(q.A, ax, 10, bi, 3, aside, 1.8, 3 * m), on(q.A, ax, 21, bi, 2.4, aside, 1.4, 2.7 * m)], norm(add(bi, aside, .5))), M('bic_court', [on(q.A, ax, 10, bi, 3, aside, -1.8, 3 * m), on(q.A, ax, 21, bi, 2.4, aside, -1.4, 2.7 * m)], norm(add(bi, aside, -.5))),
@@ -115,8 +116,8 @@ function hull(cs) {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 export const THEMES = {
-  dark: { bg: '#0e0f11', gap: '#0e0f11', body: [98, 105, 115], mus: [122, 130, 141], on: [246, 243, 238], head: [112, 119, 129], hair: [70, 75, 84], shoe: [150, 156, 165], steel: '#c3c8cf', frame: '#4a515b', frame2: '#5d656f', pad: '#33383f', padL: '#6d7580', plate: '#363b43', plateL: '#8b929d', floor: 'rgba(255,255,255,.055)', cable: '#c9ccd1', move: '#e8a33a' },
-  light: { bg: '#f3f1ed', gap: '#ffffff', body: [178, 184, 192], mus: [196, 201, 208], on: [23, 25, 28], head: [166, 172, 181], hair: [120, 126, 135], shoe: [128, 134, 143], steel: '#6d747e', frame: '#c3beb5', frame2: '#aaa59b', pad: '#8b8f96', padL: '#5d636b', plate: '#4a4f57', plateL: '#2b2f35', floor: 'rgba(23,25,28,.07)', cable: '#3c4148', move: '#b06f0a' },
+  dark: { bg: '#0e0f11', gap: '#0e0f11', body: [98, 105, 115], mus: [122, 130, 141], on: [246, 243, 238], head: [112, 119, 129], hair: [70, 75, 84], shoe: [150, 156, 165], steel: '#c3c8cf', frame: '#4a515b', frame2: '#5d656f', pad: '#33383f', padL: '#6d7580', plate: '#363b43', plateL: '#8b929d', floor: 'rgba(255,255,255,.055)', cable: '#c9ccd1', move: '#e8a33a', thumb: 'rgb(170,177,187)' },
+  light: { bg: '#f3f1ed', gap: '#ffffff', body: [178, 184, 192], mus: [196, 201, 208], on: [23, 25, 28], head: [166, 172, 181], hair: [120, 126, 135], shoe: [128, 134, 143], steel: '#6d747e', frame: '#c3beb5', frame2: '#aaa59b', pad: '#8b8f96', padL: '#5d636b', plate: '#4a4f57', plateL: '#2b2f35', floor: 'rgba(23,25,28,.07)', cable: '#3c4148', move: '#b06f0a', thumb: 'rgb(120,127,137)' },
 };
 const css = (c, k = 1) => `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(',')})`;
 const near = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -132,13 +133,33 @@ export const dumbbell = (o, ax, k = 2) => { const a = norm(ax); return [...rod(a
 /* flèche courbe : montre un geste discret (bascule du bassin) ; a : opacité */
 export const arrow = (pts, a) => a > .02 ? [{ t: 'arrow', pts, a, nofit: true }] : [];
 
-export function build(ex, t, sex) {
-  const P = mix(ex.a, ex.b, t); if (ex.fix) ex.fix(P, t);
-  const S = solve(P, sex); return { P, S, parts: parts(S, sex), gear: ex.gear ? ex.gear(S, t, P) : [] };
+/* posture à l'instant t : deux postures (a, b), ou plusieurs temps (keys : [[t, posture], …]) */
+function poseAt(ex, t) {
+  if (!ex.keys) return mix(ex.a, ex.b, t);
+  const K = ex.keys; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const f = Math.max(0, Math.min(1, (t - K[i][0]) / (K[i + 1][0] - K[i][0]))); return mix(K[i][1], K[i + 1][1], f);
 }
+/* rot : tout le mannequin est tourné d'un bloc (couché sur le côté, penché). x puis z en degrés, puis décalage to */
+function turner(r) {
+  const cx = Math.cos(rad(r.x || 0)), sx = Math.sin(rad(r.x || 0)), cz = Math.cos(rad(r.z || 0)), sz = Math.sin(rad(r.z || 0));
+  const n = p => { const y = p[1] * cx - p[2] * sx, z = p[1] * sx + p[2] * cx; return [p[0] * cz - y * sz, p[0] * sz + y * cz, z]; };
+  return { n, p: q => add(n(q), r.to || [0, 0, 0]) };
+}
+export function build(ex, t, sex) {
+  const P = poseAt(ex, t); if (ex.fix) ex.fix(P, t);
+  const S = solve(P, sex), ps = parts(S, sex);
+  if (ex.rot) {
+    const T = turner(ex.rot); for (const p of ps) { p.sp = p.sp.map(([c, r]) => [T.p(c), r]); for (const m of p.mus) { m.sp = m.sp.map(([c, r]) => [T.p(c), r]); m.n = T.n(m.n); } }
+    for (const k of ['r', 'l']) for (const j of ['A', 'E', 'H', 'Hp', 'K', 'F']) S.side[k][j] = T.p(S.side[k][j]);
+    S.pel = T.p(S.pel); S.waist = T.p(S.waist); S.neck = T.p(S.neck);
+  }
+  return { P, S, parts: ps, gear: ex.gear ? ex.gear(S, t, P) : [] };
+}
+/* instants à cadrer : ceux du cycle, ou début, milieu et fin */
+const times = ex => ex.cycle ? [...new Set(ex.cycle.flatMap(c => [c[1], (c[1] + c[2]) / 2, c[2]]))] : ex.keys ? ex.keys.map(k => k[0]) : [0, .5, 1];
 export function bounds(ex, cam, sex) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const inc = (p, r) => { const q = cam.p(p); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); };
-  for (const t of [0, .5, 1]) { const { parts: ps, gear } = build(ex, t, sex); for (const p of ps) for (const [c, r] of p.sp) inc(c, r); for (const g of gear) { if (g.nofit) continue; if (g.sp) g.sp.forEach(([c, r]) => inc(c, r)); else if (g.o) inc(g.o, g.r); else { inc(g.a, g.r); inc(g.b, g.r); } } }
+  for (const t of times(ex)) { const { parts: ps, gear } = build(ex, t, sex); for (const p of ps) for (const [c, r] of p.sp) inc(c, r); for (const g of gear) { if (g.nofit) continue; if (g.sp) g.sp.forEach(([c, r]) => inc(c, r)); else if (g.o) inc(g.o, g.r); else { inc(g.a, g.r); inc(g.b, g.r); } } }
   if (ex.floor !== false) { const f = ex.floorAt || [0, 0, 0], [rx, rz] = ex.floorR || [62, 46]; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; inc([f[0] + rx * Math.cos(a), 0, rz * Math.sin(a)], 0); } }
   return { x0, x1, y0, y1 };
 }

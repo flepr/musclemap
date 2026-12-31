@@ -603,3 +603,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .cue b { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 16px 'Barlow Condensed', sans-serif; margin-top: -2px; }
 .cue.now { color: var(--ink); } .cue.now b { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .exmini { display: flex; justify-content: center; padding: 0 0 10px; } .exmini svg { width: auto; height: 150px; }
+.nmove { margin-top: 0; } .nmove .mvc { height: 190px; } .nmove .mvhint { font-weight: 500; }
+.n32 > .ntxt { display: flex; flex-direction: column; gap: 4px; } .n32 > .ntxt b { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 21px; line-height: 1.1; } .n32 > .ntxt span { font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.nbtns { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; } .nbtns .btn.small { min-height: 48px; }

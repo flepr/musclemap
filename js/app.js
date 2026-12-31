@@ -9,14 +9,14 @@ import { initSync, syncNow, login, logout, reconnect, connected, available, last
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
 import * as NF from './notify.js';
-import { hasMove, moveCues, moveState, mountMove } from './player.js';
+import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.0';
+const VERSION = '3.3.1';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
-const NEWS = '3.2';
+const NEWS = '3.3';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s ? s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1) : s;
@@ -121,6 +121,7 @@ function render() {
   const v = $('#view');
   v.innerHTML = ui.tab === 'map' ? viewMap() : ui.tab === 'history' ? viewHistory() : ui.tab === 'muscles' ? viewMuscles() : viewSettings();
   fitMap();
+  mountNews();
   window.scrollTo(0, y);
   if (ui.sheet) renderSheet();
 }
@@ -297,25 +298,22 @@ function legacyCard() {
 }
 
 /* ---------- carte « Nouveautés » ----------
-   v3.2 : trois vraies nouveautés (jours de repos, régularité, partage en fin de séance), puis les améliorations en une ligne.
-   Qui n'a pas vu la carte de la 3.0 y lit aussi que la silhouette se choisit. */
+   v3.3 : les exercices animés, montrés par une vraie animation (js/player.js), puis les améliorations en une ligne. */
+const NEWS_MOVE = 'pendlay';
 function newsCard() {
   if (!state.settings.onboarded || state.settings.news === NEWS) return '';
-  const seen30 = ['3.0', '3.1'].includes(state.settings.news), p = pal();
-  const pict = {
-    a: '<svg viewBox="0 0 52 52" aria-hidden="true"><g class="nb"><rect x="6" y="9" width="40" height="7" rx="1.5"/><rect x="6" y="22.5" width="31" height="7" rx="1.5"/></g><rect class="ng" x="6" y="36" width="11" height="7" rx="1.5"/><path class="nl" d="M24 4v44"/></svg>',
-    b: '<svg viewBox="0 0 52 52" aria-hidden="true">' + [[1, 1, 2, 1], [1, 0, 1, 1], [0, 0, 1, 0], [2, 1, 1, 2]].map((r, y) => r.map((v, x) => `<rect class="n${v}" x="${5 + x * 11}" y="${5 + y * 11}" width="9" height="9" rx="1.5"/>`).join('')).join('') + '</svg>',
-    c: miniBase(p) + miniBody(['pec_haut', 'pec_mil', 'pec_bas', 'delt_ant', 'delt_lat', 'delt_post', 'tri_long', 'tri_lat', 'tri_med', 'abdos', 'obliques'], heatColor(p, 1)),
-  };
-  const item = k => `<li><span class="npic">${pict[k]}</span><span class="ntxt"><b>${esc(t('n32' + k + 'Title'))}</b><span>${esc(k === 'c' ? tc('n32cText') : t('n32' + k + 'Text'))}</span></span></li>`;
   return `<section class="card newscard n32" aria-labelledby="news-h">
     <div class="nhead"><b id="news-h">${esc(t('newsTitle', { v: NEWS }))}</b>
       <button class="iconbtn" data-act="newsx" aria-label="${esc(t('close'))}">${I.x.replace('width="22" height="22"', 'width="20" height="20"')}</button></div>
-    <ul class="nfeat">${item('a')}${item('b')}${item('c')}</ul>
-    <p class="nmore"><b>${esc(t('n32more'))}</b> ${esc(t('n32list'))}${seen30 ? '' : ' ' + esc(t('n32body'))}</p>
-    <button class="btn plain" data-act="newsx">${esc(t('newsOk'))}</button>
+    <div class="mvbox nmove"><canvas class="mvc" role="img" aria-label="${esc(exName(EX_BY_ID[NEWS_MOVE]))}"></canvas><span class="mvhint">${esc(exName(EX_BY_ID[NEWS_MOVE]))}</span><button class="mvplay"></button></div>
+    <div class="ntxt"><b>${esc(t('n33Title', { n: MOVE_COUNT }))}</b><span>${esc(t('n33Text'))}</span></div>
+    <div class="nbtns"><button class="btn plain" data-act="newstry">${esc(t('n33Try'))}</button><button class="btn small" data-act="newsx">${esc(t('newsOk'))}</button></div>
+    <p class="nmore"><b>${esc(t('n32more'))}</b> ${esc(t('n33list'))}</p>
   </section>`;
 }
+const moveLook = () => ({ theme: themeName(), sex: state.settings.body === 'f' ? 'f' : 'm' });
+const moveIcons = () => ({ play: I.play, pause: I.pause, playLabel: t('mvPlay'), pauseLabel: t('mvPause') });
+function mountNews() { const h = $('.nmove'); if (h) mountMove(h, ui.newsMv || (ui.newsMv = moveState(NEWS_MOVE)), EX_BY_ID[NEWS_MOVE].m, moveLook, moveIcons()); }
 
 /* ---------- image à partager (v3.1, js/share.js) ----------
    « Partager ma carte » (onglet Carte) ou icône de partage d'une séance (écran de la séance, toast de fin).
@@ -828,7 +826,7 @@ function renderExSheet() {
       </div>
       ${sheetFoot()}
     </section></div>`;
-  if (mv) mountMove($('#sheet .move'), ui.sheet.mv || (ui.sheet.mv = moveState(x.id)), x.m, () => ({ theme: themeName(), sex: state.settings.body === 'f' ? 'f' : 'm' }), { play: I.play, pause: I.pause, playLabel: t('mvPlay'), pauseLabel: t('mvPause') });
+  if (mv) mountMove($('#sheet .move'), ui.sheet.mv || (ui.sheet.mv = moveState(x.id)), x.m, moveLook, moveIcons());
 }
 /* Exercice animé (v3.3) : le mouvement, puis les deux consignes (toucher une consigne montre la position) */
 function moveHTML(x) {
@@ -1459,6 +1457,7 @@ document.addEventListener('click', e => {
     case 'addsel': if (ui.sheet && ui.sheet.sel) { const done = inSession(); addToWorkout([...ui.sheet.sel].filter(m => !done.has(m))); } break;
     case 'livefinish': finishLive(); break;
     case 'newsx': updateSettings({ news: NEWS }); render(); break;
+    case 'newstry': updateSettings({ news: NEWS }); render(); openEx(NEWS_MOVE); break;
     case 'cb': updateSettings({ cb: !state.settings.cb }); applyTheme(); if (ui.unlocked) render(); if (ui.overlay) renderOverlay(); break;
     case 'histmore': ui.histN = (ui.histN || HIST_STEP) + HIST_STEP; render(); break;
     case 'uncheck': draft.sel = new Set(draft.live || draft.id ? draft.base : []); renderOverlay(); break;
