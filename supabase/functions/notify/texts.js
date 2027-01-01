@@ -113,6 +113,37 @@ export const FORMS = {
     mollets: { d: 'your calves', pl: 1 },
   },
 };
+// Mêmes formes, muscle par muscle : quand une partie seulement du groupe est en retard (« tes abducteurs », pas « tes fessiers »)
+export const MUSCLE_FORMS = {
+  fr: {
+    pec_haut: { d: 'le haut de tes pecs', pl: 0 }, pec_mil: { d: 'le milieu de tes pecs', pl: 0 }, pec_bas: { d: 'le bas de tes pecs', pl: 0 },
+    delt_ant: { d: 'tes deltoïdes avant', pl: 1 }, delt_lat: { d: 'tes deltoïdes latéraux', pl: 1 }, delt_post: { d: 'tes deltoïdes arrière', pl: 1 },
+    coiffe: { d: 'ta coiffe des rotateurs', pl: 0, f: 1 }, trap_haut: { d: 'le haut de tes trapèzes', pl: 0 }, trap_mil: { d: 'le milieu de ton dos', pl: 0 },
+    trap_bas: { d: 'le bas de tes trapèzes', pl: 0 }, dorsal: { d: 'tes grands dorsaux', pl: 1 }, grand_rond: { d: 'tes grands ronds', pl: 1 },
+    lombaires: { d: 'tes lombaires', pl: 1 }, bic_long: { d: 'le chef long de tes biceps', pl: 0 }, bic_court: { d: 'le chef court de tes biceps', pl: 0 },
+    brachial: { d: 'ton brachial', pl: 0 }, tri_long: { d: 'le chef long de tes triceps', pl: 0 }, tri_lat: { d: 'le chef latéral de tes triceps', pl: 0 },
+    tri_med: { d: 'le chef médial de tes triceps', pl: 0 }, brachiorad: { d: 'ton brachio-radial', pl: 0 }, flech: { d: 'tes fléchisseurs d’avant-bras', pl: 1 },
+    ext: { d: 'tes extenseurs d’avant-bras', pl: 1 }, abdos: { d: 'ton grand droit', pl: 0 }, obliques: { d: 'tes obliques', pl: 1 },
+    fess_grand: { d: 'tes grands fessiers', pl: 1 }, fess_moy: { d: 'tes abducteurs', pl: 1 }, quad_droit: { d: 'ton droit fémoral', pl: 0 },
+    quad_ext: { d: 'ton vaste externe', pl: 0 }, quad_int: { d: 'ton vaste interne', pl: 0 }, ischio_bf: { d: 'ton biceps fémoral', pl: 0 },
+    ischio_st: { d: 'tes semi-tendineux et semi-membraneux', pl: 1 }, adduc: { d: 'tes adducteurs', pl: 1 }, gastro: { d: 'tes gastrocnémiens', pl: 1 },
+    soleaire: { d: 'ton soléaire', pl: 0 },
+  },
+  en: {
+    pec_haut: { d: 'your upper chest', pl: 0 }, pec_mil: { d: 'your mid chest', pl: 0 }, pec_bas: { d: 'your lower chest', pl: 0 },
+    delt_ant: { d: 'your front delts', pl: 1 }, delt_lat: { d: 'your side delts', pl: 1 }, delt_post: { d: 'your rear delts', pl: 1 },
+    coiffe: { d: 'your rotator cuff', pl: 0 }, trap_haut: { d: 'your upper traps', pl: 1 }, trap_mil: { d: 'your mid traps', pl: 1 },
+    trap_bas: { d: 'your lower traps', pl: 1 }, dorsal: { d: 'your lats', pl: 1 }, grand_rond: { d: 'your teres major', pl: 0 },
+    lombaires: { d: 'your lower back', pl: 0 }, bic_long: { d: 'your biceps long head', pl: 0 }, bic_court: { d: 'your biceps short head', pl: 0 },
+    brachial: { d: 'your brachialis', pl: 0 }, tri_long: { d: 'your triceps long head', pl: 0 }, tri_lat: { d: 'your triceps lateral head', pl: 0 },
+    tri_med: { d: 'your triceps medial head', pl: 0 }, brachiorad: { d: 'your brachioradialis', pl: 0 }, flech: { d: 'your forearm flexors', pl: 1 },
+    ext: { d: 'your forearm extensors', pl: 1 }, abdos: { d: 'your six-pack', pl: 0 }, obliques: { d: 'your obliques', pl: 1 },
+    fess_grand: { d: 'your glute max', pl: 0 }, fess_moy: { d: 'your hip abductors', pl: 1 }, quad_droit: { d: 'your rectus femoris', pl: 0 },
+    quad_ext: { d: 'your outer quads', pl: 1 }, quad_int: { d: 'your teardrops', pl: 1 }, ischio_bf: { d: 'your outer hamstrings', pl: 1 },
+    ischio_st: { d: 'your inner hamstrings', pl: 1 }, adduc: { d: 'your adductors', pl: 1 }, gastro: { d: 'your gastrocs', pl: 1 },
+    soleaire: { d: 'your soleus', pl: 0 },
+  },
+};
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Titres de l'alerte : fonctions (forme du groupe, n jours) → texte ; les « bonus » ne valent que pour certains groupes

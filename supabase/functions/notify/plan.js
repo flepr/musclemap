@@ -7,11 +7,13 @@
 //    J1, J2, J3 (muscles prêts ; rien si aucun muscle suivi n'est prêt, ex. lendemain d'un full body),
 //    J6, J9, J12, J15, J18 (priorité), J25, J32, J39 (priorité), J46 adieu façon Duolingo, puis silence.
 //  * Alerte « à travailler » (pour celui qui s'entraîne mais oublie un groupe) : quand un groupe musculaire suivi
-//    vient de passer « à travailler » (au moins la moitié de ses muscles suivis, comme le titre « Priorité » de
-//    l'app), une seule fois par passage, de J1 à J3 (à la place de la relance du jour), 2 par semaine au plus.
+//    vient de passer « à travailler » (au moins la moitié de ses muscles suivis), une seule fois par passage,
+//    de J1 à J3 (à la place de la relance du jour), 2 par semaine au plus.
+//  * Noms (1er janv. 2027, comme l'app depuis la v3.3.4) : le nom du groupe veut dire « tout le groupe » ; si une partie seulement
+//    est concernée, on nomme les muscles (« tes abducteurs », pas « tes fessiers »). Le moment de l'envoi n'en dépend pas.
 //  * Seuls les muscles suivis comptent. Le calcul des états reprend js/logic.js (data.js : copie réduite de js/data.js, build-data.mjs).
 import { GROUPS, MUSCLES, FAMILIES, ALL_MUSCLES, DEFAULTS } from './data.js';
-import { POOLS, BODY, FORMS, ALERTS, ALERT_BONUS, BG, fill } from './texts.js';
+import { POOLS, BODY, FORMS, MUSCLE_FORMS, ALERTS, ALERT_BONUS, BG, fill } from './texts.js';
 
 export const SCHEDULE = { 1: 'p1', 2: 'p1', 3: 'p1', 6: 'p2', 9: 'p2', 12: 'p2', 15: 'p2', 18: 'p2', 25: 'p3', 32: 'p3', 39: 'p3', 46: 'bye' };
 export const ALERT_MAX_J = 3;          // alerte seulement pour qui s'entraîne encore (dernière séance il y a 3 jours au plus) : elle remplace alors la relance du jour
@@ -105,9 +107,13 @@ const groupOf = (m) => GROUP_OF[m];
 const ORDER = FAMILIES.flatMap((f) => f.groups);
 const tracked = (g, st) => GROUPS[g].muscles.filter((m) => st[m].tracked);
 
-// Liste de noms (« dos », « coiffe des rotateurs ») pour les muscles d'un état donné, comme le titre « Priorité » :
-// groupe nommé si au moins la moitié de ses muscles suivis sont concernés, sinon ses muscles ; groupes d'abord,
-// « jamais » d'abord, puis le plus en retard.
+// Groupe nommé en entier ? Même règle que namedByGroup (js/logic.js) : tous ses muscles suivis sont concernés ; un seul
+// muscle suivi dans un groupe qui en compte plusieurs est nommé lui-même.
+const wholeGroup = (g, ms, st) => (ms.length > 1 || GROUPS[g].muscles.length === 1) && tracked(g, st).every((m) => ms.includes(m));
+
+// Liste de noms (« dos », « coiffe des rotateurs ») pour les muscles d'un état donné, dans l'ordre du titre « Priorité »
+// (priority, js/logic.js) : groupes concernés au moins à moitié d'abord, « jamais » d'abord, puis le plus en retard ;
+// dans un groupe concerné en partie, le muscle le plus en retard d'abord.
 export function nameList(st, want, lang) {
   const items = [];
   for (const g of ORDER) {
@@ -116,12 +122,14 @@ export function nameList(st, want, lang) {
     const hit = tm.filter((m) => want.includes(st[m].state));
     if (!hit.length) continue;
     const never = hit.every((m) => st[m].never);
-    const days = Math.max(...hit.map((m) => (st[m].never ? Infinity : st[m].days)));
+    const days = Math.min(...hit.map((m) => st[m].days));
     const late = hit.some((m) => st[m].state === 'target');
-    if (hit.length * 2 >= tm.length) items.push({ whole: 1, late, never, days, names: [low(GROUPS[g][lang])] });
-    else items.push({ whole: 0, late, never, days, names: hit.map((m) => low(MUSCLES[m][lang].name)) });
+    const wait = (m) => (st[m].never ? Infinity : Math.floor(st[m].days));
+    const names = wholeGroup(g, hit, st) ? [low(GROUPS[g][lang])]
+      : [...hit].sort((a, b) => (wait(a) === wait(b) ? 0 : wait(b) - wait(a))).map((m) => low(MUSCLES[m][lang].name));
+    items.push({ main: +(hit.length * 2 >= tm.length), late, never, days, names });
   }
-  items.sort((a, b) => (b.whole - a.whole) || (b.late - a.late) || (b.never - a.never) || (b.days - a.days));
+  items.sort((a, b) => (b.main - a.main) || (b.late - a.late) || (b.never - a.never) || (b.days - a.days));
   return items.flatMap((x) => x.names);
 }
 const low = (s) => (s ? s.charAt(0).toLocaleLowerCase('fr') + s.slice(1) : s);
@@ -133,7 +141,8 @@ export function joinNames(names, lang) {
   return shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} ${b.and} ${shown[shown.length - 1]}`;
 }
 
-// Groupes qui viennent de passer « à travailler » : { g, at (passage), days }
+// Groupes qui viennent de passer « à travailler » : { g, m, at (passage), days } ; m : muscle nommé à la place du groupe
+// quand une partie seulement est en retard (le dernier travaillé : « days » est son chiffre), sinon null
 export function crossedGroups(st, cfg, now) {
   const out = [];
   for (const g of ORDER) {
@@ -147,7 +156,9 @@ export function crossedGroups(st, cfg, now) {
     // instant où le groupe est devenu « à travailler » : quand le k-ième de ses muscles travaillés l'est devenu
     const at = late.map((m) => st[m].last + cfg.targetDays * 24 * H).sort((a, b) => a - b)[k - 1];
     if (now - at > ALERT_FRESH_MS) continue;
-    out.push({ g, at, days: Math.floor(Math.min(...late.map((m) => st[m].days))) });
+    const min = Math.min(...late.map((m) => st[m].days));
+    const all = tm.filter((m) => st[m].state === 'target');
+    out.push({ g, m: wholeGroup(g, all, st) ? null : late.find((m) => st[m].days === min), at, days: Math.floor(min) });
   }
   return out.sort((a, b) => b.days - a.days);
 }
@@ -194,10 +205,11 @@ export function planUser(u, now) {
       .filter((c) => !logs.some((l) => l.kind === 'alert' && l.ref === c.ref));
     if (fresh.length && week < ALERTS_PER_WEEK) {
       const c = fresh[0];
-      const bonus = Object.values(ALERT_BONUS).filter((b) => b.groups.includes(c.g)).flatMap((b) => b[lang]);
-      const titles = [...ALERTS[lang].map((f) => f(FORMS[lang][c.g], c.days)), ...bonus];
+      // les titres « bonus » parlent de tout le groupe (« Les abdos se font aussi à la salle ») : pas pour un muscle seul
+      const bonus = c.m ? [] : Object.values(ALERT_BONUS).filter((b) => b.groups.includes(c.g)).flatMap((b) => b[lang]);
+      const titles = [...ALERTS[lang].map((f) => f(c.m ? MUSCLE_FORMS[lang][c.m] : FORMS[lang][c.g], c.days)), ...bonus];
       const i = pick(titles, 'alert', seed, lastPick);
-      const others = nameList(st, ['target'], lang).filter((n) => n !== low(GROUPS[c.g][lang]));
+      const others = nameList(st, ['target'], lang).filter((n) => n !== low(c.m ? MUSCLES[c.m][lang].name : GROUPS[c.g][lang]));
       const body = others.length ? fill(BODY[lang].alertMore, { n: c.days, list: joinNames(others, lang) }) : fill(BODY[lang].alert, { n: c.days });
       return { ...base, kind: 'alert', alertRef: c.ref, alsoAlert: fresh.slice(1).map((x) => x.ref), pool: 'alert', pick: i,
         title: fill(titles[i], { bg }), body, tag: 'musclemap-reminder' };
