@@ -13,7 +13,7 @@ import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.4';
+const VERSION = '3.3.5';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.3';
@@ -340,13 +340,11 @@ function shareSpec(kind, id, format, bg) {
   }
   const states = allStates(), tracked = ALL_MUSCLES.filter(isTracked);
   const n = tracked.filter(m => states[m].state === 'recover').length;
-  const ready = tracked.filter(m => states[m].state === 'ready').length, tgt = tracked.filter(m => states[m].state === 'target').length;
-  const parts = [];
-  if (ready) parts.push(t(ready === 1 ? 'imgReady1' : 'imgReady', { n: ready }));
-  parts.push(tgt ? t(tgt === 1 ? 'imgTarget1' : 'imgTarget', { n: tgt }) : t('imgNoTarget'));
+  const todo = tracked.filter(m => states[m].state === 'target').length;
+  const one = n === 1 || (n === 0 && lang() === 'fr');   // en français, zéro est au singulier
   const legend = p.cb ? [{ color: green, label: t('stRecover') }, { out: p.out, label: t('stReady') }, { hatch: [p.hatch, p.hatch2], label: t('stTarget') }]
     : [{ color: green, label: t('stRecover') }, { color: p.steel, label: t('stReady') }, { color: p.target, label: t('stTarget') }];
-  return { ...base, eyebrow: fmtLong(Date.now()), state: { n, of: tracked.length, color: green, label: t(n === 1 ? 'imgRec1' : 'imgRec'), sub: parts.join(' · ') },
+  return { ...base, eyebrow: fmtLong(Date.now()), state: { n, color: green, label: t(one ? 'imgRecent1' : 'imgRecent').split('|'), todo, todoColor: p.cb ? p.hatch : p.target, todoLabel: t('imgTarget') },
     svg: bodyPair(mapFill(states, p), p), legend };
 }
 function openShare(kind, id) {

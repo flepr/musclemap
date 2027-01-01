@@ -71,7 +71,7 @@ function swatch(ctx, it, x, y, d, k) {
      format: 'story' | 'post', bg: 'dark' | 'light', svg: bodyPair(...) (viewBox 416 × 460), lang,
      eyebrow, views: [face, dos], foot: [url, phrase], legend: [{ color, label }],
      session: { title, sub }   — vue séance
-     state: { n, of, label, sub } — vue carte (n muscles en récup sur of)
+     state: { n, color, label: [lignes], todo, todoColor, todoLabel } — vue carte (n muscles travaillés récemment, todo à travailler)
    } → Promise<Blob> (PNG) */
 export async function drawImage(spec) {
   await loadFonts();
@@ -115,25 +115,29 @@ export async function drawImage(spec) {
     ctx.font = `500 ${Math.round(34 * k)}px ${SANS}`; ctx.fillStyle = C.muted;
     ctx.fillText(spec.session.sub, cx, y);
   } else {
-    // grand chiffre : n / total, puis « muscles en récup »
-    const st = spec.state, big = Math.round((post ? 190 : 250) * k);
-    y += big * .86;
-    ctx.font = `700 ${big}px ${COND}`;
-    const a = String(st.n), wa = ctx.measureText(a).width;
-    ctx.font = `700 ${Math.round(big * .46)}px ${COND}`;
-    const b = '/' + st.of, wb = ctx.measureText(b).width;
-    const x0 = cx - (wa + 10 + wb) / 2;
-    ctx.textAlign = 'left';
-    ctx.font = `700 ${big}px ${COND}`; ctx.fillStyle = st.color; ctx.fillText(a, x0, y);
-    ctx.font = `700 ${Math.round(big * .46)}px ${COND}`; ctx.fillStyle = C.faint; ctx.fillText(b, x0 + wa + 10, y);
-    y += 82 * k;
-    ctx.font = `700 ${Math.round(64 * k)}px ${COND}`; ctx.fillStyle = C.ink;
-    spaced(ctx, st.label.toLocaleUpperCase(spec.lang), cx, y, 2 * k);
-    y += 56 * k;
-    ctx.font = `500 ${Math.round(34 * k)}px ${SANS}`; ctx.fillStyle = C.muted; ctx.textAlign = 'center';
-    ctx.fillText(st.sub, cx, y);
+    // à gauche les nombres, à droite leur texte : « 18 | muscles travaillés / récemment » puis, plus petit et s'il y en a, « 10 | à travailler »
+    const st = spec.state, CAP = .7;   // hauteur des capitales et des chiffres de Barlow Condensed
+    const big = post ? 140 : 192, line = post ? 52 : 72, small = post ? 52 : 68, tiny = post ? 36 : 46, gap = post ? 22 : 28;
+    const num = `700 ${big}px ${COND}`, txt = `700 ${line}px ${COND}`, num2 = `700 ${small}px ${COND}`, txt2 = `600 ${tiny}px ${COND}`;
+    const up = s => s.toLocaleUpperCase(spec.lang), lines = st.label.map(up), todo = up(st.todoLabel);
+    const width = (font, s, sp) => { ctx.font = font; return spacedWidth(ctx, s, sp); };
+    const wNum = Math.max(width(num, String(st.n), 0), st.todo ? width(num2, String(st.todo), 0) : 0);
+    const wTxt = Math.max(...lines.map(l => width(txt, l, 2)), st.todo ? width(txt2, todo, 1.6) : 0);
+    const xn = cx - (wNum + gap + wTxt) / 2 + wNum, xt = xn + gap;
+    const right = (font, color, s, by) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'right'; ctx.fillText(s, xn, by); };
+    const left = (font, color, s, by, sp) => { const w = width(font, s, sp); ctx.fillStyle = color; spaced(ctx, s, xt + w / 2, by, sp); };
+    const capTop = y + (post ? 38 : 52), step = line * .98;
+    y = capTop + big * CAP;
+    right(num, st.color, String(st.n), y);
+    const first = capTop + (big * CAP - (step * (lines.length - 1) + line * CAP)) / 2 + line * CAP;
+    lines.forEach((l, i) => left(txt, C.ink, l, first + i * step, 2));
+    if (st.todo) {
+      y += post ? 64 : 76;
+      right(num2, st.todoColor, String(st.todo), y);
+      left(txt2, C.legend, todo, y - (small - tiny) * CAP / 2, 1.6);
+    }
   }
-  const top = y + (post ? 44 : 70) * k;
+  const top = y + (spec.state ? (post ? 22 : 38) : (post ? 44 : 70) * k);
 
   /* --- pied : adresse de l'app, phrase, légende --- */
   let fy = H - (post ? 70 : 110);
@@ -144,7 +148,7 @@ export async function drawImage(spec) {
   ctx.font = `500 ${Math.round(28 * k)}px ${SANS}`; ctx.fillStyle = C.faint; ctx.textAlign = 'center';
   ctx.fillText(spec.foot[1], cx, fy);
   fy -= 40 * k;
-  ctx.fillStyle = C.line; ctx.fillRect(cx - 60, fy, 120, 3);
+  if (spec.session) { ctx.fillStyle = C.line; ctx.fillRect(cx - 60, fy, 120, 3); }
   fy -= 48 * k;
   // légende sur une ligne, centrée
   ctx.font = `500 ${Math.round(30 * k)}px ${SANS}`;
@@ -156,7 +160,7 @@ export async function drawImage(spec) {
     ctx.fillStyle = C.legend; ctx.textAlign = 'left'; ctx.fillText(it.label, lx + dot + gap, fy);
     lx += ws[i] + sep;
   });
-  const bottom = fy - (post ? 56 : 76) * k;
+  const bottom = fy - (spec.state ? (post ? 40 : 52) : (post ? 56 : 76) * k);
 
   /* --- corps (face + dos) : le plus grand possible entre l'en-tête et la légende --- */
   const labelH = 54 * k;
