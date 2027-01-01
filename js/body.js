@@ -246,6 +246,7 @@ export function miniBody(muscles, color) {
 /* ---------- étiquettes posées sur le corps (v3.2) : nom et jours de repos, reliés au muscle ----------
    Une place fixe par groupe musculaire (repère 416 × 460 de bodyPair) : les 13 étiquettes tiennent ensemble sans
    se toucher. v : vue du trait ; s : côté (l, r) ; m : muscle visé quand tout le groupe est concerné ; from : départ du trait.
+   up : part des noms empilés qui monte (1 par défaut au-dessus des jambes).
    « alt » : autre place quand le muscle concerné ne se voit que de dos (arrière d'épaule, coiffe, extenseurs). */
 const SLOTS = {
   epaules: { x: 12, y: 44, a: 'start', from: [24, 72], v: 'front', s: 'l', m: 'delt_lat', alt: { x: 240, y: 94, a: 'end', from: [243, 98], v: 'back', s: 'l', m: 'coiffe' } },
@@ -253,14 +254,14 @@ const SLOTS = {
   trapezes: { x: 284, y: 32, a: 'end', from: [272, 60], v: 'back', s: 'l', m: 'trap_haut' },
   dos: { x: 404, y: 44, a: 'end', from: [378, 72], v: 'back', s: 'r', m: 'dorsal' },
   biceps: { x: 180, y: 146, a: 'start', from: [178, 152], v: 'front', s: 'r', m: 'bic_long' },
-  triceps: { x: 238, y: 192, a: 'end', from: [241, 186], v: 'back', s: 'l', m: 'tri_lat' },
+  triceps: { x: 238, y: 192, a: 'end', from: [241, 186], v: 'back', s: 'l', m: 'tri_lat', up: .4 },
   abdos: { x: 182, y: 240, a: 'start', from: [179, 235], via: [166, 235], v: 'front', s: 'r', m: 'abdos' },
   avantbras: { x: 6, y: 334, a: 'start', from: [22, 320], v: 'front', s: 'l', m: 'flech', alt: { x: 238, y: 284, a: 'end', from: [241, 278], v: 'back', s: 'l', m: 'ext' } },
-  adducteurs: { x: 161, y: 322, a: 'start', from: [170, 309], v: 'front', s: 'r', m: 'adduc' },
-  ischios: { x: 264, y: 346, a: 'end', from: [266, 340], v: 'back', s: 'l', m: 'ischio_bf' },
+  adducteurs: { x: 158, y: 322, a: 'start', from: [170, 309], v: 'front', s: 'r', m: 'adduc' },
+  ischios: { x: 267, y: 346, a: 'end', from: [269, 340], v: 'back', s: 'l', m: 'ischio_bf' },
   quadriceps: { x: 151, y: 380, a: 'start', from: [154, 367], v: 'front', s: 'r', m: 'quad_ext' },
   mollets: { x: 262, y: 398, a: 'end', from: [264, 392], v: 'back', s: 'l', m: 'gastro' },
-  fessiers: { x: 410, y: 334, a: 'end', from: [396, 320], v: 'back', s: 'r', m: 'fess_grand' },
+  fessiers: { x: 412, y: 351, a: 'end', from: [398, 337], v: 'back', s: 'r', m: 'fess_grand' },
 };
 /* centre d'un muscle (moitié gauche du dessin), sur la vue demandée ; le plus grand de ses tracés, sauf le grand droit (3e tablette) */
 function center(m, view) {
@@ -270,7 +271,15 @@ function center(m, view) {
   const p = m === 'abdos' ? e[1][2] : [...e[1]].sort((a, b) => area(b) - area(a))[0];
   return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
 }
-/* items : [{ group, muscles, label, days, ago }] ; days '' = nom seul ; ago : [avant, après] le chiffre, en petit (« il y a » 9 j). ink / num / halo : couleurs du texte, du chiffre et du contour */
+/* Muscles d'un groupe nommés un par un : ceux qui ne se voient que de dos vont sur l'autre place du groupe (« alt ») */
+export function plateSplit(g, muscles) {
+  const S = SLOTS[g]; if (!S || !S.alt) return [muscles];
+  const a = muscles.filter(m => center(m, S.v)), b = muscles.filter(m => !center(m, S.v));
+  return [a, b].filter(x => x.length);
+}
+const LH = 15;                                             // interligne des noms empilés
+/* items : [{ group, muscles, lines, each, days, ago }] ; lines : un nom par ligne ; each : un trait vers chaque muscle
+   (sinon un seul, vers le muscle principal du groupe) ; days '' = noms seuls ; ago : [avant, après] le chiffre, en petit (« il y a » 9 j). ink / num / halo : couleurs du texte, du chiffre et du contour */
 export function plateLabels(items, { ink, num, line, halo }) {
   let lines = '', dots = '', names = '', nums = '', hits = '';
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -280,15 +289,18 @@ export function plateLabels(items, { ink, num, line, halo }) {
     const seen = v => it.muscles.filter(m => center(m, v));
     if (S.alt && !seen(S.v).length) S = S.alt;
     const vis = seen(S.v); if (!vis.length) continue;
-    const c = center(vis.includes(S.m) ? S.m : vis[0], S.v);
-    const x = (S.s === 'l' ? c[0] : W - c[0]) + (S.v === 'back' ? 216 : 0), y = c[1];
+    // noms empilés : vers le haut au-dessus de la ceinture (le trait part du bas de l'étiquette), vers le bas pour les jambes
+    const extra = (it.lines.length - 1) * LH, y0 = S.y - (S.y > 300 ? 0 : S.up != null ? extra * S.up : extra), yn = y0 + extra;
     const from = it.days || S.from[1] < S.y || S.y > 300 ? S.from : [S.from[0], S.from[1] - 20];
-    const path = `M${from[0]} ${from[1]}${S.via ? `L${S.via[0]} ${S.via[1]}` : ''}L${x.toFixed(1)} ${y.toFixed(1)}`;
-    lines += `<path d="${path}"/>`; dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`;
-    const w = Math.max(44, String(it.label).length * 6.6);
-    hits += `<rect class="tap" data-m="${it.muscles[0]}" x="${S.a === 'end' ? S.x - w : S.x}" y="${S.y - 16}" width="${w}" height="42" fill="transparent"/>`;
-    names += `<text x="${S.x}" y="${S.y}" text-anchor="${S.a}">${esc(it.label)}</text>`;
-    if (it.days) nums += `<text x="${S.x}" y="${S.y + 20}" text-anchor="${S.a}"${it.days.length > 5 ? ' font-size="16"' : ''}>${small(it, 0)}${esc(it.days)}${small(it, 1)}</text>`;
+    for (const m of it.each ? vis : [vis.includes(S.m) ? S.m : vis[0]]) {
+      const c = center(m, S.v), x = (S.s === 'l' ? c[0] : W - c[0]) + (S.v === 'back' ? 216 : 0), y = c[1];
+      lines += `<path d="M${from[0]} ${from[1]}${S.via ? `L${S.via[0]} ${S.via[1]}` : ''}L${x.toFixed(1)} ${y.toFixed(1)}"/>`;
+      dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`;
+    }
+    const w = Math.max(44, ...it.lines.map(l => l.length * 6.6));
+    hits += `<rect class="tap" data-m="${it.muscles[0]}" x="${S.a === 'end' ? S.x - w : S.x}" y="${y0 - 16}" width="${w}" height="${42 + extra}" fill="transparent"/>`;
+    it.lines.forEach((l, i) => { names += `<text x="${S.x}" y="${y0 + i * LH}" text-anchor="${S.a}">${esc(l)}</text>`; });
+    if (it.days) nums += `<text x="${S.x}" y="${yn + 20}" text-anchor="${S.a}"${it.days.length > 5 ? ' font-size="16"' : ''}>${small(it, 0)}${esc(it.days)}${small(it, 1)}</text>`;
   }
   return `<g class="plate" aria-hidden="true"><g fill="none" stroke="${halo}" stroke-width="3.6">${lines}</g><g fill="none" stroke="${line}" stroke-width="1.2">${lines}</g><g fill="${ink}" stroke="${halo}" stroke-width="1.6">${dots}</g>`
     + `<g class="pname" fill="${ink}" stroke="${halo}">${names}</g><g class="pnum" fill="${num}" stroke="${halo}">${nums}</g>${hits}</g>`;

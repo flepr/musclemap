@@ -3,8 +3,8 @@ import { FAMILIES, GROUPS, MUSCLES, SHORT, GROUP_OF, ALL_MUSCLES, STUDIES, DEFAU
 import { EXERCISES, EQUIP, EX_BY_ID } from './exercises.js';
 import { t, L, setLang, lang, locale } from './i18n.js';
 import { state, load, save, upsertSession, deleteSession, restoreSession, updateSettings, uid, parseData, mergeInto, serialize } from './store.js';
-import { allStates, targets, priority, nextTarget, restRows, dueTomorrow, regularity, sessionEffect, namedByGroup, isTracked, trackedMuscles, sessionGroups, knownMuscles, openSession, closeStale, closedCopy, liveEnds, AUTO_CLOSE } from './logic.js';
-import { bodyPair, groupFigure, palette, heatColor, setBodyKind, plateLabels, miniBase, miniBody } from './body.js';
+import { allStates, targets, priority, nextTarget, restRows, restOf, dueTomorrow, regularity, sessionEffect, namedByGroup, isTracked, trackedMuscles, sessionGroups, knownMuscles, openSession, closeStale, closedCopy, liveEnds, AUTO_CLOSE } from './logic.js';
+import { bodyPair, groupFigure, palette, heatColor, setBodyKind, plateLabels, plateSplit, miniBase, miniBody } from './body.js';
 import { initSync, syncNow, login, logout, reconnect, connected, available, lastStatus, provider, loginOptions, lastProvider, isLocal, useLocal, migrating, accountsEnabled, deleteAccount, isBeta, setBeta, previousAccount, loginPending, setLastProvider, legacyAsk, legacyHop, legacySkip, legacyResult } from './sync.js';
 import { backupCard, startBackupReminders, backupSeen } from './backup.js';
 import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats, migrateStatsChoice } from './stats.js';
@@ -13,7 +13,7 @@ import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
 import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.3';
+const VERSION = '3.3.4';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.3';
@@ -27,10 +27,16 @@ const mName = m => MUSCLES[m] ? L(MUSCLES[m], 'name') : m;
 const mShort = m => SHORT[lang()][m] || mName(m);
 /* Noms courts posés sur le corps (la place est comptée) */
 const PLATE = {
-  fr: { abdos: 'Abdos', ischios: 'Ischios', m: { pec_haut: 'Haut des pecs', pec_mil: 'Milieu pecs', pec_bas: 'Bas des pecs', delt_ant: 'Épaule avant', delt_lat: 'Épaule lat.', delt_post: 'Épaule arr.', coiffe: 'Coiffe', trap_haut: 'Haut trap.', trap_mil: 'Milieu trap.', trap_bas: 'Bas trap.', dorsal: 'Gd dorsal', grand_rond: 'Grand rond', lombaires: 'Lombaires', bic_long: 'Chef long', bic_court: 'Chef court', brachial: 'Brachial', tri_long: 'Chef long', tri_lat: 'Chef lat.', tri_med: 'Chef médial', brachiorad: 'Brachio-rad.', flech: 'Fléchisseurs', ext: 'Extenseurs', abdos: 'Grand droit', obliques: 'Obliques', fess_grand: 'Gd fessier', fess_moy: 'Abduct.', quad_droit: 'Droit fém.', quad_ext: 'Vaste ext.', quad_int: 'Vaste int.', ischio_bf: 'Biceps fém.', ischio_st: 'Semi-tend.', adduc: 'Adducteurs', gastro: 'Gastroc.', soleaire: 'Soléaire' } },
-  en: { ischios: 'Hams', m: { pec_haut: 'Upper chest', pec_mil: 'Mid chest', pec_bas: 'Lower chest', delt_ant: 'Front delt', delt_lat: 'Side delt', delt_post: 'Rear delt', coiffe: 'Rotator cuff', trap_haut: 'Upper trap', trap_mil: 'Mid trap', trap_bas: 'Lower trap', dorsal: 'Lats', grand_rond: 'Teres major', lombaires: 'Lower back', bic_long: 'Long head', bic_court: 'Short head', brachial: 'Brachialis', tri_long: 'Long head', tri_lat: 'Lateral head', tri_med: 'Medial head', brachiorad: 'Brachiorad.', flech: 'Flexors', ext: 'Extensors', abdos: 'Six-pack', obliques: 'Obliques', fess_grand: 'Glute max', fess_moy: 'Abduct.', quad_droit: 'Rectus fem.', quad_ext: 'Outer quad', quad_int: 'Teardrop', ischio_bf: 'Outer ham', ischio_st: 'Inner ham', adduc: 'Adductors', gastro: 'Gastrocs', soleaire: 'Soleus' } },
+  fr: { abdos: 'Abdos', ischios: 'Ischios', m: { pec_haut: 'Haut des pecs', pec_mil: 'Milieu pecs', pec_bas: 'Bas des pecs', delt_ant: 'Épaule avant', delt_lat: 'Épaule lat.', delt_post: 'Épaule arr.', coiffe: 'Coiffe', trap_haut: 'Haut trap.', trap_mil: 'Milieu trap.', trap_bas: 'Bas trap.', dorsal: 'Gd dorsal', grand_rond: 'Grand rond', lombaires: 'Lombaires', bic_long: 'Chef long', bic_court: 'Chef court', brachial: 'Brachial', tri_long: 'Chef long', tri_lat: 'Chef lat.', tri_med: 'Chef médial', brachiorad: 'Brachio-rad.', flech: 'Fléchisseurs', ext: 'Extenseurs', abdos: 'Grand droit', obliques: 'Obliques', fess_grand: 'Gd fessier', fess_moy: 'Abducteurs', quad_droit: 'Droit fém.', quad_ext: 'Vaste ext.', quad_int: 'Vaste int.', ischio_bf: 'Biceps fém.', ischio_st: 'Semi-tend.', adduc: 'Adducteurs', gastro: 'Gastroc.', soleaire: 'Soléaire' } },
+  en: { ischios: 'Hams', m: { pec_haut: 'Upper chest', pec_mil: 'Mid chest', pec_bas: 'Lower chest', delt_ant: 'Front delt', delt_lat: 'Side delt', delt_post: 'Rear delt', coiffe: 'Rotator cuff', trap_haut: 'Upper trap', trap_mil: 'Mid trap', trap_bas: 'Lower trap', dorsal: 'Lats', grand_rond: 'Teres major', lombaires: 'Lower back', bic_long: 'Long head', bic_court: 'Short head', brachial: 'Brachialis', tri_long: 'Long head', tri_lat: 'Lateral head', tri_med: 'Medial head', brachiorad: 'Brachiorad.', flech: 'Flexors', ext: 'Extensors', abdos: 'Six-pack', obliques: 'Obliques', fess_grand: 'Glute max', fess_moy: 'Abductors', quad_droit: 'Rectus fem.', quad_ext: 'Outer quad', quad_int: 'Teardrop', ischio_bf: 'Outer ham', ischio_st: 'Inner ham', adduc: 'Adductors', gastro: 'Gastrocs', soleaire: 'Soleus' } },
 };
-const plateName = (g, ms) => namedByGroup(g, ms) || ms.length > 1 ? PLATE[lang()][g] || gName(g) : PLATE[lang()].m[ms[0]] || mName(ms[0]);
+const plateM = m => PLATE[lang()].m[m] || mName(m);
+/* Étiquettes d'un groupe sur le corps : une seule à son nom s'il est concerné en entier ; sinon ses muscles, un nom par
+   ligne, un trait vers chacun (deux étiquettes si certains ne se voient que de dos). → [{ group, muscles, lines }] */
+const plates = (g, ms) => namedByGroup(g, ms) ? [{ group: g, muscles: ms, lines: [PLATE[lang()][g] || gName(g)] }]
+  : plateSplit(g, ms).map(part => ({ group: g, muscles: part, lines: part.map(plateM), each: true }));
+/* Même règle dans une phrase ou une liste : ['fessiers'] ou ['abducteurs'] */
+const partNames = (g, ms) => namedByGroup(g, ms) ? [gName(g)] : ms.map(mName);
 const fName = f => FAMILIES.find(x => x.id === f)[lang()];
 
 /* ---------- icônes ---------- */
@@ -481,14 +487,23 @@ function plateBody(fill, items, act, label, extra = {}) {
 /* « il y a 9 j », « 9 d ago » : les mots autour du chiffre, posés en petit sur le corps */
 const agoParts = () => t('plateAgo', { n: '|' }).split('|');
 const daysTxt = (never, days) => never ? t('neverShort') : t('daysAgo', { n: Math.floor(days) });
+/* Jours d'une étiquette : un chiffre s'il vaut pour tous ses muscles, sinon un par nom, dans le même ordre (« 13 · 46 j ») */
+function plateDays(it, states) {
+  if (!it.each) { const r = restOf(it.muscles, states); return { days: daysTxt(r.never, r.days), ago: r.never ? null : agoParts() }; }
+  const xs = it.muscles.map(m => states[m].never ? null : Math.floor(states[m].days));
+  if (xs.every(x => x === xs[0])) return { days: daysTxt(xs[0] === null, xs[0]), ago: xs[0] === null ? null : agoParts() };
+  return { days: xs.includes(null) ? xs.map(x => daysTxt(x === null, x)).join(' · ') : t('daysAgo', { n: xs.join(' · ') }), ago: null };
+}
 
 /* Jours de repos (v3.2) : une barre par groupe musculaire suivi ; au-delà du trait (seuil réglé), il est à travailler */
 function restSection(states) {
   const T = state.settings.targetDays, max = T * 3, rows = restRows(states);
-  const due = dueTomorrow(states).map(g => low(gName(g)));
+  const due = dueTomorrow(states).flatMap(x => partNames(x.group, x.muscles)).map(low);
   const lab = { target: t('stTarget'), ready: t('stReady'), recover: t('stRecover') };
   const html = rows.map(r => {
-    const name = r.partial && !namedByGroup(r.group, r.muscles) ? cap(r.muscles.map(mName).join(', ')) : gName(r.group);
+    // la partie à jour d'un groupe garde son nom (« Dos »), sauf si elle se réduit à un muscle (« Grand fessier »)
+    const name = r.muscles.length === 1 ? partNames(r.group, r.muscles)[0]
+      : r.state !== 'target' || namedByGroup(r.group, r.muscles) ? gName(r.group) : `${gName(r.group)} · ${r.muscles.map(mShort).join(', ')}`;   // « Trapèzes · haut, bas »
     const older = r.older.slice(0, 2).map(m => t('restOlder', { m: cap(mShort(m)), d: daysTxt(states[m].never, states[m].days) })).join(', ');
     const d = daysTxt(r.never, r.days), w = r.never ? 100 : Math.max(2.5, Math.min(100, r.days / max * 100));
     return `<button class="rrow ${r.state}" data-act="sheet" data-g="${r.group}" aria-label="${esc(t('restAria', { g: name, d, s: lab[r.state] }) + (older ? '. ' + older : ''))}"><span class="rname"><b>${esc(name)}</b>${older ? `<small>${esc(older)}</small>` : ''}</span><span class="rbar"><i style="width:${w.toFixed(1)}%"></i></span><span class="rdays${r.never ? ' word' : ''}">${esc(d)}</span></button>`;
@@ -505,7 +520,7 @@ function viewMap() {
   if (ui.qMap.trim()) return `<div class="screen">${hdr}${searchBox('map', ui.qMap)}${browseResults(ui.qMap)}</div>`;
   const states = allStates();
   const list = targets(states);
-  const pr = priority(list, (g, m) => low(g ? gName(g) : mName(m)));
+  const pr = priority(list, (g, m) => low(g ? gName(g) : mName(m)), states);
   const lastTs = Math.max(0, ...state.sessions.map(s => new Date(s.datetime).getTime()));
   const dd = lastTs ? dayDiff(lastTs) : null;
   const lastTxt = !lastTs ? t('lastNone') : dd <= 0 ? t('lastToday') : dd === 1 ? t('lastYesterday') : t('lastDays', { n: dd });
@@ -515,11 +530,11 @@ function viewMap() {
   else if (pr.kind === 'clear') {
     title = t('allGood');
     const nx = nextTarget(states);
-    sub = nx ? t('allGoodSub', { x: low(gName(GROUP_OF[nx.m])), n: Math.max(1, Math.ceil(nx.left)) }) : t('allGoodSubNone');
+    sub = nx ? t('allGoodSub', { x: listText(partNames(GROUP_OF[nx.m], nx.muscles).map(low)), n: Math.max(1, Math.ceil(nx.left)) }) : t('allGoodSubNone');
   } else { title = t('priority', { x: listText(pr.labels) }); sub = t(list.length === 1 ? 'subTarget1' : 'subTarget', { n: list.length, last: lastTxt }); }
 
   const showDays = state.settings.days !== false;
-  const labels = pr.kind === 'first' ? [] : list.map(it => ({ group: it.group, muscles: it.muscles, label: plateName(it.group, it.muscles), days: showDays ? daysTxt(it.never, it.days) : '', ago: it.never ? null : agoParts() }));
+  const labels = pr.kind === 'first' ? [] : list.flatMap(it => plates(it.group, it.muscles)).map(it => ({ ...it, ...(showDays ? plateDays(it, states) : { days: '' }) }));
   // interrupteur discret entre les pieds des deux silhouettes : son nom dit aussi ce que veut dire le chiffre
   const daysTgl = labels.length ? `<button class="daytgl" data-act="daystgl" role="switch" aria-checked="${showDays}" aria-label="${esc(t('daysTglAria'))}">${showDays ? I.eye : I.eyeOff}<span>${esc(t('daysTgl'))}</span></button>` : '';
   return `<div class="screen mapscreen">
@@ -1136,7 +1151,8 @@ function workoutHTML() {
   const isDone = isSaved;
   const fill = q => m => draft.sel.has(m) ? (isDone(m) ? heatColor(q, 1) : q.sel) : isTracked(m) ? q.dim : q.off;
   // noms des groupes musculaires cochés, sur le corps (✓ = nouveau)
-  const labels = Object.keys(GROUPS).map(g => { const ms = GROUPS[g].muscles.filter(m => draft.sel.has(m)); return ms.length && { group: g, muscles: ms, label: (ms.some(m => !isDone(m)) ? '✓ ' : '') + plateName(g, ms), days: '' }; }).filter(Boolean);
+  const labels = Object.keys(GROUPS).flatMap(g => { const ms = GROUPS[g].muscles.filter(m => draft.sel.has(m)); return ms.length ? plates(g, ms) : []; })
+    .map(it => ({ ...it, days: '', lines: it.lines.map((x, i) => ((it.each ? !isDone(it.muscles[i]) : it.muscles.some(m => !isDone(m))) ? '✓ ' : '') + x) }));
   const pending = draftPending(), fresh = !draft.id || draft.live;
   const check = I.check.replace('width="14" height="14"', 'width="20" height="20"');
   // Bas d'écran : rien à valider → une consigne ; sinon ce qui est coché et les boutons
