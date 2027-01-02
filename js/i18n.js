@@ -206,6 +206,9 @@ const S = {
     next: 'Continuer', start: 'C’est parti', skip: 'Passer',
     step: 'Étape {n} sur {t}',
 
+    onbNfText: 'Après ta première séance, MuscleMap te prévient quand tes muscles sont prêts ou qu’un groupe musculaire est à travailler.',
+    onbNfNow: 'MuscleMap · maintenant', onbNfEx: 'Lève-toi de ton canap et va soulever de la fonte !', onbNfExSub: 'Prêts : pectoraux et dos. Go !',
+    onbNfNote: 'Une notification par jour au plus. Réglable à tout moment dans Réglages › Rappels.',
     firstTitle: 'D’abord, installe MuscleMap', firstWhyIos: 'Fais-le maintenant : tu n’auras à te connecter et à faire tes réglages qu’une seule fois, directement dans l’appli.',
     firstWhyAnd: 'Une icône sur ton écran d’accueil, et MuscleMap s’ouvre en plein écran comme une vraie appli.',
     firstOpen: 'Ouvre MuscleMap depuis la nouvelle icône : la suite se passe là-bas.', firstStay: 'Continuer dans le navigateur',
@@ -446,6 +449,9 @@ const S = {
     next: 'Continue', start: 'Let’s go', skip: 'Skip',
     step: 'Step {n} of {t}',
 
+    onbNfText: 'After your first workout, MuscleMap tells you when your muscles are ready or a muscle group needs work.',
+    onbNfNow: 'MuscleMap · now', onbNfEx: 'Get off the couch and go lift something!', onbNfExSub: 'Ready: chest and back. Go!',
+    onbNfNote: 'At most one notification a day. Change it any time in Settings › Reminders.',
     firstTitle: 'First, install MuscleMap', firstWhyIos: 'Do it now: you’ll only have to sign in and set things up once, right in the app.',
     firstWhyAnd: 'An icon on your home screen, and MuscleMap opens full screen like a real app.',
     firstOpen: 'Open MuscleMap from the new icon: you’ll carry on from there.', firstStay: 'Continue in the browser',

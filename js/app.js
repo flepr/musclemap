@@ -337,7 +337,7 @@ function shareSpec(kind, id, format, bg) {
     const names = sg.map(x => gName(x.group));
     const title = names.length <= 4 ? listText(names) : listText(names.slice(0, 3), names.length - 3);
     const sub = `${ms.length === 1 ? t('counter1m') : t('counterM', { n: ms.length })} · ${sg.length === 1 ? t('counter1g') : t('counterG', { n: sg.length })}`;
-    return { ...base, eyebrow: t('imgSession', { d: fmtDay(s.datetime) }), session: { title, sub },
+    return { ...base, eyebrow: `${t('imgSession', { d: fmtDay(s.datetime) })} · ${fmtTime(s.datetime)}`, session: { title, sub },
       svg: bodyPair(m => set.has(m) ? green : isTracked(m) ? p.dim : p.off, p), legend: [{ color: green, label: t('imgWorked') }] };
   }
   const states = allStates(), tracked = ALL_MUSCLES.filter(isTracked);
@@ -439,8 +439,24 @@ async function notifOn(btn) {
   if (btn) btn.disabled = true;
   const err = await NF.enable();
   if (btn) btn.disabled = false;
-  if (err) { toast(t(err === 'denied' ? 'nfDenied' : 'nfError')); render(); return; }
+  if (err) { toast(t(nfMsg(err))); render(); return; }
   toast(t('nfOnOk')); render();
+}
+const nfMsg = err => ({ denied: 'nfDenied', dismissed: 'nfLaterToast' })[err] || 'nfError';
+/* Dernière étape de l'accueil : la réponse à la demande du téléphone termine l'accueil dans tous les cas.
+   Refus ou fermeture : on ne repropose pas ; panne (réseau…) : la carte reviendra après la première séance. */
+async function onbNotifOn(btn) {
+  if (ui.onbBusy) return;
+  ui.onbBusy = true; btn.disabled = true;
+  const err = await NF.enable();
+  ui.onbBusy = false;
+  if (err && err !== 'error') NF.dismissOffer();
+  if (ui.overlay === 'onb') finishOnb();
+  toast(t(err ? nfMsg(err) : 'nfOnOk'));
+}
+function finishOnb() {
+  trackEvent('onboarding-termine'); startReminders(); updateSettings({ onboarded: true, news: NEWS });
+  ui.onbStep = 1; ui.instTab = null; closeOverlay();
 }
 
 /* ---------- carte « Séance en cours » (onglet Carte) ---------- */
@@ -1280,11 +1296,18 @@ function onbHTML() {
     body = `${num(3)}<h2 class="h1">${esc(t('onbHowTitle'))}</h2><p>${esc(t('onbHowText'))}</p>
       <div class="card how" style="padding:16px"><div><i class="sw rec"></i><span><b>${esc(t('stRecover'))}</b><br>${esc(tc('onbRec'))}</span></div><div><i class="sw ready"></i><span><b>${esc(t('stReady'))}</b><br>${esc(tc('onbReady'))}</span></div><div><i class="sw tgt"></i><span><b>${esc(t('stTarget'))}</b><br>${esc(tc('onbTarget'))}</span></div></div>
       <div class="card" style="padding:4px 16px">${cbRow()}</div>`;
+  } else if (ui.onbNotif) {
+    // app installée + compte : les rappels, avec un exemple ; le bouton ouvre aussitôt la demande du téléphone (iOS exige un toucher)
+    body = `${num(4)}<h2 class="h1">${esc(t('nfCardTitle'))}</h2><p>${esc(t('onbNfText'))}</p>
+      <div class="nfdemo" role="img" aria-label="${esc(t('onbNfEx'))}"><img src="icon-192.png" alt="" width="42" height="42"><div><small>${esc(t('onbNfNow'))}</small><b>${esc(t('onbNfEx'))}</b><span>${esc(t('onbNfExSub'))}</span></div></div>
+      <p class="note" style="padding:0;font-size:14px">${esc(t('onbNfNote'))}</p>`;
   } else {
     body = `${num(4)}<div class="ihero"><img src="icon-192.png" alt="" width="88" height="88"></div><h2 class="h1">${tx('instTitle')}</h2><p>${tx('instWhy')}</p>${guideHTML(ui.instTab)}`;
   }
   const foot = step < total
     ? `<button class="btn" data-act="onbnext">${esc(t('next'))}</button>`
+    : step === 4 && ui.onbNotif
+      ? `<button class="btn" data-act="onbnf">${I.bell}${esc(t('nfCardGo'))}</button><button class="btn ghost" data-act="onbnflater">${esc(t('nfCardLater'))}</button>`
     : step === 4
       ? `<button class="btn" data-act="onbinst">${esc(t('instDone'))}</button><button class="btn ghost" data-act="onbdone">${esc(t('instLater'))}</button><p class="note" style="text-align:center">${tx('instLaterHelp')}</p>`
       : `<button class="btn" data-act="onbdone">${esc(t('start'))}</button>`;
@@ -1593,9 +1616,11 @@ document.addEventListener('click', e => {
       // étape « installer » : les réglages sont faits, on ne les redemande pas sur l'appareil où la personne se connecte ensuite
       if (ui.onbStep === 4) updateSettings({ onboarded: true, news: NEWS });
       renderOverlay(); const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; break; }
+    case 'onbnf': onbNotifOn(el); break;
+    case 'onbnflater': NF.dismissOffer(); finishOnb(); toast(t('nfLaterToast')); break;
     case 'onbinst': stopReminders(); // puis comme « onbdone »
     // falls through
-    case 'onbdone': trackEvent('onboarding-termine'); startReminders(); updateSettings({ onboarded: true, news: NEWS }); ui.onbStep = 1; ui.instTab = null; closeOverlay(); break;
+    case 'onbdone': finishOnb(); break;
     /* installation sur l'écran d'accueil */
     case 'insttab': ui.instTab = d.v; renderOverlay(); break;
     case 'instopen': if (d.from === 'card') { markSeen(); cardHandled(); } ui.instTab = null; ui.overlay = 'install'; document.body.classList.add('locked'); renderOverlay(); render(); break;
@@ -1669,7 +1694,10 @@ function maybeOnboard() {
     startReminders();
     return;
   }
-  if (!ui.overlay) { ui.overlay = 'onb'; ui.onbStep = 1; ui.onbTotal = isStandalone() || firstSeen() ? 3 : 4; document.body.classList.add('locked'); renderOverlay(); }
+  if (!ui.overlay) {
+    ui.onbNotif = isStandalone() && NF.support() === 'ok' && !NF.prefs().on;
+    if (ui.onbNotif) NF.warmUp();
+    ui.overlay = 'onb'; ui.onbStep = 1; ui.onbTotal = ui.onbNotif ? 4 : isStandalone() || firstSeen() ? 3 : 4; document.body.classList.add('locked'); renderOverlay(); }
 }
 /* le navigateur propose l'installation en un geste (Android, Chrome/Edge sur ordinateur) : on affiche le bouton */
 onInstallChange(() => { if (!ui.unlocked && ui.gate && ui.gate.step === 'install') showGate('', 'install'); if (ui.overlay === 'install' || (ui.overlay === 'onb' && ui.onbStep === 4)) renderOverlay(); if (ui.unlocked) render(); });

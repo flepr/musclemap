@@ -81,9 +81,16 @@ async function subscribe() {
   return sub;
 }
 
-/* Active les rappels ; renvoie null si c'est fait, sinon la raison ('denied' | 'error') */
+/* Active les rappels ; renvoie null si c'est fait, sinon la raison ('denied' | 'dismissed' | 'error') */
 export async function enable(time) {
-  try { await subscribe(); }
+  try {
+    // La demande du téléphone d'abord, dans le toucher même : une attente réseau avant elle la ferait refuser par iOS
+    if (Notification.permission === 'default') {
+      const r = await Notification.requestPermission();
+      if (r !== 'granted') return r === 'denied' ? 'denied' : 'dismissed';
+    }
+    await subscribe();
+  }
   catch (e) { console.warn('notify', e); return support() === 'denied' ? 'denied' : 'error'; }
   const p = prefs();
   updateSettings({ notif: { ...p, on: true, time: time || p.time || 'auto', tz: tz(), lang: lang(), since: p.since || new Date().toISOString(), asked: p.asked || today() } });
