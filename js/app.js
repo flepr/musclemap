@@ -11,9 +11,9 @@ import { trackOpen, trackSession, trackEvent, statsConfigured, statsOn, setStats
 import * as NF from './notify.js';
 import { MOVE_COUNT, hasMove, moveCues, moveState, mountMove } from './player.js';
 import { drawImage, shareOrSave, canShareFile, FORMATS } from './share.js';
-import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
+import { isStandalone, guideHTML, installCard, startReminders, stopReminders, markSeen, promptInstall, onInstallChange, appUrl, tx, firstDue, firstSeen, markFirst, firstGuide, inAppBrowser, hostApp, intentUrl, isAndroid, isIOS } from './install.js';
 
-const VERSION = '3.3.5';
+const VERSION = '3.3.6';
 /* Carte « Nouveautés » : montrée une fois aux personnes déjà inscrites (pas aux nouvelles, qui découvrent tout
    à l'accueil). Fermée = réglage synchronisé, elle ne revient sur aucun appareil. Changer NEWS pour en publier une autre. */
 const NEWS = '3.3';
@@ -82,6 +82,8 @@ const dayDiff = (ts, now = Date.now()) => Math.round((startOfDay(now) - startOfD
 const startOfWeek = d => { const x = startOfDay(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 function isoWeek(d) { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - n); const y0 = new Date(Date.UTC(x.getUTCFullYear(), 0, 1)); return Math.ceil(((x - y0) / DAY + 1) / 7); }
 const fmtLong = d => cap(new Date(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }));
+/* « 31 décembre », « 1er janvier », « December 31 » */
+const fmtDay = d => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }).replace(/^1 /, lang() === 'fr' ? '1er ' : '1 ');
 const fmtTime = d => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 const fmtShort = d => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 function toInput(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
@@ -335,7 +337,7 @@ function shareSpec(kind, id, format, bg) {
     const names = sg.map(x => gName(x.group));
     const title = names.length <= 4 ? listText(names) : listText(names.slice(0, 3), names.length - 3);
     const sub = `${ms.length === 1 ? t('counter1m') : t('counterM', { n: ms.length })} · ${sg.length === 1 ? t('counter1g') : t('counterG', { n: sg.length })}`;
-    return { ...base, eyebrow: `${fmtLong(s.datetime)} · ${fmtTime(s.datetime)}`, session: { title, sub },
+    return { ...base, eyebrow: t('imgSession', { d: fmtDay(s.datetime) }), session: { title, sub },
       svg: bodyPair(m => set.has(m) ? green : isTracked(m) ? p.dim : p.off, p), legend: [{ color: green, label: t('imgWorked') }] };
   }
   const states = allStates(), tracked = ALL_MUSCLES.filter(isTracked);
@@ -1338,6 +1340,9 @@ function showGate(reason, step) {
   const g = $('#gate');
   const head = `<div class="wordmark">MUSCLE<span>MAP</span></div><div class="tag">${esc(t('appTagline'))}</div>`;
   if (!step && inAppBrowser() && !inappSkipped()) step = 'inapp';
+  // Première visite sur téléphone : installer avant de se connecter (sinon, sur iPhone, tout est à refaire depuis l'icône)
+  if (!step && !reason && !last && !mig && !welcome && !isLocal() && firstDue()) step = 'install';
+  ui.gate.step = step;
   const dots = '<span class="kdots">•••</span>', kebab = '<span class="kdots">⋮</span>';
   const and = isAndroid(), host = hostApp() || t('inappThisApp');
   g.innerHTML = step === 'inapp'
@@ -1348,10 +1353,13 @@ function showGate(reason, step) {
       <ol class="isteps"><li>${t('inappStep1', { d: and ? kebab : dots })}</li><li>${esc(t(and ? 'inappStep2And' : 'inappStep2'))}</li></ol></div>
       <div class="ssos"><button class="btn sso" data-act="instcopy">${esc(t('instCopy'))}</button></div>
       <button class="glocal" data-act="inappskip">${esc(t('inappStay'))}</button><div class="gfoot">${langPill('gatelang')}</div>`
+    : step === 'install'
+    ? `${head}<div class="gwarn ginst"><div class="ihero"><img src="icon-192.png" alt="" width="72" height="72"></div><h2>${esc(t('firstTitle'))}</h2><p>${esc(t(and ? 'firstWhyAnd' : 'firstWhyIos'))}</p>${firstGuide()}</div>
+        <button class="glocal" data-act="firstskip">${esc(t('firstStay'))}</button><div class="gfoot">${langPill('gatelang')}<a class="gpriv" href="privacy.html">${esc(t('privacy'))}</a></div>`
     : step === 'local'
     // « Utiliser sans compte » : avertissement avant d'entrer
     ? `${head}<div class="gwarn"><h2>${esc(t('localTitle'))}</h2><p>${esc(t('localText'))}</p>
-        ${isStandalone() ? '' : `<p class="gtip">${esc(t('localInstall'))}</p>`}</div>
+        ${isStandalone() ? '' : `<p class="gtip">${esc(t('localInstall'))}</p><button class="glocal" data-act="firstshow">${esc(t('instHow'))}</button>`}</div>
         <div class="ssos"><button class="btn" data-act="localgo">${esc(t('localGo'))}</button><button class="btn sso" data-act="localback">${esc(t('back'))}</button></div><div class="gfoot">${langPill('gatelang')}</div>`
     : `${head}<div class="gbody">${bodyPair(m => ({ pec_haut: 1, pec_mil: 1, dorsal: 2, gastro: 2 }[m] === 1 ? heatColor(p, .7) : { dorsal: 1, gastro: 1 }[m] ? p.target : p.steel), p, { label: 'MuscleMap' })}</div>
     ${mig ? `<h2 class="gmig">${esc(t('migTitle'))}</h2><p>${esc(t('migText', { a: list[0] ? list[0].account : '' }))}</p><div class="ssos">${migBtns}</div>`
@@ -1510,6 +1518,8 @@ document.addEventListener('click', e => {
     case 'reconnect': reconnect(); break;
     case 'inappskip': ui.inappSkip = true; try { sessionStorage.setItem('mm_inappskip', '1'); } catch (er) {}
       if (pendingUnlock) { pendingUnlock = false; unlock(); maybeOnboard(); } else showGate(''); break;
+    case 'firstskip': markFirst(); showGate(''); break;
+    case 'firstshow': showGate('', 'install'); break;
     case 'localask': if (isLocal()) useLocal(); else showGate('', 'local'); break;
     case 'localback': showGate(''); break;
     case 'oldlocal': ui.overlay = 'oldlocal'; document.body.classList.add('locked'); renderOverlay(); break;
@@ -1579,7 +1589,10 @@ document.addEventListener('click', e => {
     case 'onblang': { if (d.v === lang()) break; const sc = $('#overlay .scroll'), y = sc ? sc.scrollTop : 0;
       updateSettings({ lang: d.v }); setLang(d.v); renderOverlay(); if (ui.unlocked) render();
       const sc2 = $('#overlay .scroll'); if (sc2) sc2.scrollTop = y; break; }
-    case 'onbnext': { ui.onbStep = (ui.onbStep || 1) + 1; renderOverlay(); const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; break; }
+    case 'onbnext': { ui.onbStep = (ui.onbStep || 1) + 1;
+      // étape « installer » : les réglages sont faits, on ne les redemande pas sur l'appareil où la personne se connecte ensuite
+      if (ui.onbStep === 4) updateSettings({ onboarded: true, news: NEWS });
+      renderOverlay(); const sc = $('#overlay .scroll'); if (sc) sc.scrollTop = 0; break; }
     case 'onbinst': stopReminders(); // puis comme « onbdone »
     // falls through
     case 'onbdone': trackEvent('onboarding-termine'); startReminders(); updateSettings({ onboarded: true, news: NEWS }); ui.onbStep = 1; ui.instTab = null; closeOverlay(); break;
@@ -1589,6 +1602,7 @@ document.addEventListener('click', e => {
     case 'instx': markSeen(); cardHandled(); render(); break;
     case 'instalready': stopReminders(); cardHandled(); render(); break;
     case 'instnow': promptInstall().then(ok => {
+      if (!ui.unlocked && ui.gate) { if (ok) { markFirst(); showGate(''); toast(t('instThanks')); } else showGate('', ui.gate.step); return; }
       if (!ok) { renderOverlay(); return; }
       if (ui.overlay === 'onb') { updateSettings({ onboarded: true, news: NEWS }); ui.onbStep = 1; }
       ui.instTab = null; closeOverlay(); toast(t('instThanks'));
@@ -1655,10 +1669,10 @@ function maybeOnboard() {
     startReminders();
     return;
   }
-  if (!ui.overlay) { ui.overlay = 'onb'; ui.onbStep = 1; ui.onbTotal = isStandalone() ? 3 : 4; document.body.classList.add('locked'); renderOverlay(); }
+  if (!ui.overlay) { ui.overlay = 'onb'; ui.onbStep = 1; ui.onbTotal = isStandalone() || firstSeen() ? 3 : 4; document.body.classList.add('locked'); renderOverlay(); }
 }
 /* le navigateur propose l'installation en un geste (Android, Chrome/Edge sur ordinateur) : on affiche le bouton */
-onInstallChange(() => { if (ui.overlay === 'install' || (ui.overlay === 'onb' && ui.onbStep === 4)) renderOverlay(); if (ui.unlocked) render(); });
+onInstallChange(() => { if (!ui.unlocked && ui.gate && ui.gate.step === 'install') showGate('', 'install'); if (ui.overlay === 'install' || (ui.overlay === 'onb' && ui.onbStep === 4)) renderOverlay(); if (ui.unlocked) render(); });
 load();
 /* Arrivée depuis l'ancienne adresse : ?from=google|microsoft (bouton à mettre en premier) et ?lang=fr|en */
 if (!onOldHost()) {

@@ -1,5 +1,6 @@
 /* MuscleMap — installer l'app sur l'écran d'accueil (même méthode que Λεξούλα).
-   Suggéré, jamais imposé : 4e étape de l'onboarding, carte de rappel sur la Carte
+   Suggéré, jamais imposé : tout premier écran sur téléphone, avant la connexion (v3.3.6), 4e étape de l'onboarding
+   ailleurs (ordinateur, navigateur intégré à une appli), carte de rappel sur la Carte
    à J+1, J+3, J+7, J+14 et J+21 (puis plus rien), instructions toujours dans Réglages.
    Ce module ne fait que du texte HTML et l'état des rappels ; les clics sont gérés par app.js. */
 import { t, lang } from './i18n.js';
@@ -67,6 +68,12 @@ export function cardDue() {
   return STEPS.some(d => d <= n && !(s.done || []).includes(d));
 }
 
+/* Premier écran sur téléphone (v3.3.6) : l'installation est proposée avant la connexion et les réglages. Sur iPhone,
+   l'icône ne reprend rien de Safari : installer après obligeait à tout refaire. « Continuer dans le navigateur » = vu. */
+export const firstSeen = () => !!read().first;
+export function markFirst() { write({ ...read(), first: true }); }
+export const firstDue = () => (isIOS() || isAndroid()) && !isStandalone() && !inAppBrowser() && !firstSeen();
+
 /* ---------- textes ---------- */
 const ICON_SHARE = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
 const ICON_MORE = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
@@ -77,8 +84,8 @@ export const tx = (key, vars) => esc(nb(t(key, vars)));
 const withIcons = key => tx(key).replace('{share}', ICON_SHARE).replace('{more}', ICON_MORE).replace('{dots}', ICON_DOTS);
 const steps = items => `<ol class="isteps">${items.map(x => `<li>${x}</li>`).join('')}</ol>`;
 
-function iosPane() {
-  return steps([withIcons('instIos1'), tx('instIos2'), tx('instIos3'), tx(isLocal() ? 'instIos4Local' : 'instIos4')]);
+function iosPane(first) {
+  return steps([withIcons('instIos1'), tx('instIos2'), tx('instIos3'), tx(first ? 'firstOpen' : isLocal() ? 'instIos4Local' : 'instIos4')]);
 }
 function androidPane() {
   return `${deferred && isAndroid() ? `<button class="btn" data-act="instnow">${esc(t('instButton'))}</button><p class="note">${tx('instAndOr')}</p>` : ''}
@@ -90,6 +97,9 @@ function desktopPane() {
     <div class="ilink"><code>${esc(appUrl().replace(/^https?:\/\//, ''))}</code><button class="btn small" data-act="instcopy">${esc(t('instCopy'))}</button></div>
     ${deferred && !isAndroid() ? `<p class="note">${tx('instDeskHere')}</p><div><button class="btn small" data-act="instnow">${esc(t('instButton'))}</button></div>` : ''}`;
 }
+
+/* premier écran : seulement les étapes du téléphone détecté */
+export const firstGuide = () => `<div class="ipane">${isAndroid() ? androidPane() : iosPane(true)}</div>`;
 
 /* guide complet : avertissement « navigateur d'une appli », onglets iPhone / Android / Ordinateur,
    ouvert sur l'appareil détecté. `sel` = onglet choisi par l'utilisateur (sinon détection). */
